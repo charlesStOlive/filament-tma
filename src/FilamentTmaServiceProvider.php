@@ -90,6 +90,8 @@ class FilamentTmaServiceProvider extends PackageServiceProvider
                 'move_tma_notification_preferences_to_user_options',
                 'add_estimate_and_members_to_tma_projects',
                 'add_opening_to_tma_tickets_table',
+                'add_project_to_tma_tickets_table',
+                'add_panel_url_to_tma_instances_table',
             ]);
     }
 

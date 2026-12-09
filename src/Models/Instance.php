@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
  * @property string $name
  * @property string|null $short_name le nom court du client (« EDM »), voir `Support\Terms`
  * @property string $url
+ * @property string|null $panel_url son panneau tel que le navigateur l'ouvre (`panelUrl()`)
  * @property string|null $token
  * @property bool $is_active
  */
@@ -107,5 +108,15 @@ class Instance extends Model
     public function apiUrl(string $path = ''): string
     {
         return rtrim($this->url, '/').'/api/tma/v1/'.ltrim($path, '/');
+    }
+
+    /**
+     * Son panneau, tel que le navigateur l'ouvre (« https://desapp.fr/admin ») : les liens que le Support copie pour le
+     * client (`Support\ClientLinks`). `panel_url`, sinon son adresse suivie de /admin ; en développement, l'adresse
+     * n'est souvent joignable que d'un conteneur à l'autre (« http://desapp.test ») : il faut alors `panel_url`.
+     */
+    public function panelUrl(): string
+    {
+        return filled($this->panel_url) ? rtrim($this->panel_url, '/') : rtrim($this->url, '/').'/admin';
     }
 }

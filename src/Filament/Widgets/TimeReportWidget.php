@@ -22,6 +22,7 @@ use Filament\Support\Enums\Size;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
@@ -33,11 +34,14 @@ use Illuminate\Support\Str;
  * `MySupportWidget`) :
  *
  * - **Par mois** (`BY_MONTH`) : le temps d'un mois (le mois en cours d'abord, puis le précédent, le suivant). Une ligne
- *   pour la TMA (dans le maître, une par application cliente), puis une par projet ; sous chacune, en petit, ses
- *   tickets ou ses tâches et leur temps du mois. Pour un projet, en plus, son temps cumulé et sa fourchette.
- * - **Par projet** (`BY_PROJECT`) : les derniers projets où du temps a été passé (`LAST_PROJECTS`), sans la TMA, avec
- *   leur temps de tous les mois et leur fourchette ; sous chacun, en petit, une ligne par mois : ses tâches (le numéro
- *   et le début du titre) et le temps du mois, « Octobre 2026 (T-0001 Maquettes, T-0002 Export) · 5 h ».
+ *   pour la TMA (dans le maître, une par application cliente), tous ses tickets compris, puis une par projet, ses
+ *   tâches seules ; sous chacune, en petit, ses tickets ou ses tâches et leur temps du mois. Pour un projet, en plus,
+ *   son temps cumulé et sa fourchette ; « (hors tickets de TMA) » s'il a des tickets, comptés dans la TMA.
+ * - **Par projet** (`BY_PROJECT`) : les derniers projets où du temps a été passé (`LAST_PROJECTS`), sur leurs tâches ou
+ *   leurs tickets de TMA, sans la ligne de la TMA, avec leur temps de tous les mois (tickets compris) et leur
+ *   fourchette, qui se compare à ce total ; sous chacun, en petit, ses tickets de TMA sur une ligne, sans mois,
+ *   « TMA (DES-0012 Export, DES-0015 Relance) · 3 h », puis une ligne par mois : ses tâches (le numéro et le début du
+ *   titre) et le temps du mois, « Octobre 2026 (T-0001 Maquettes, T-0002 Export) · 5 h ».
  *
  * Les sommes (une ligne du tableau, le cumul, le total) sont en jours quel que soit `time.display_unit`, un ticket, une
  * tâche ou un mois sous une ligne en `Duration::AUTO` (jours, heures ou minutes selon sa durée). Le bouton « Copier »
@@ -126,6 +130,8 @@ class TimeReportWidget extends TableWidget
             ->recordUrl(fn (array $record): ?string => $record['url'])
             ->columns([
                 TextColumn::make('title')->label(fn (): string => $this->scopeLabel())
+                    ->formatStateUsing(fn (string $state, array $record): string|HtmlString => ($record['note'] ?? null) === null ? $state
+                        : new HtmlString(e($state).' <span style="font-weight: 400; color: var(--gray-500);">('.e($record['note']).')</span>'))
                     ->description(fn (array $record): ?string => $record['context'], position: 'above')
                     ->description(fn (array $record): HtmlString => $this->items($record))
                     ->weight(FontWeight::Medium)
@@ -269,12 +275,18 @@ class TimeReportWidget extends TableWidget
         ]);
 
         foreach ($this->records() as $row) {
-            $table->row([$row['title'].($row['context'] !== null ? ' · '.$row['context'] : ''), Duration::format($row['minutes'], self::SUM_UNIT), $this->cumulative($row)], strong: true);
+            $title = $row['title'].(($row['note'] ?? null) !== null ? ' ('.$row['note'].')' : '');
+            $table->row([$title.($row['context'] !== null ? ' · '.$row['context'] : ''), Duration::format($row['minutes'], self::SUM_UNIT), $this->cumulative($row)], strong: true);
 
             if ($this->byProject()) {
-                foreach ($row['months'] as $month => $spent) {
+                $lines = [
+                    ...($row['tma'] !== null ? [__('filament-tma::widgets.time_report.tma') => $row['tma']] : []),
+                    ...collect($row['months'])->mapWithKeys(fn (array $spent, string $month): array => [static::monthName($month) => $spent])->all(),
+                ];
+
+                foreach ($lines as $label => $spent) {
                     $items = collect($spent['items'])->map(fn (array $item): string => $item['number'].' '.$item['title'])->implode(', ');
-                    $table->row([static::monthName($month).' ('.$items.')', Duration::format($spent['minutes'], self::ITEM_UNIT), null], indent: true);
+                    $table->row([$label.' ('.$items.')', Duration::format($spent['minutes'], self::ITEM_UNIT), null], indent: true);
                 }
 
                 continue;
@@ -317,7 +329,7 @@ class TimeReportWidget extends TableWidget
     /**
      * Les lignes du mois (`grouped()`).
      *
-     * @return array<string, array{title: string, context: ?string, minutes: int, items: array<int, array{number: string, title: string, minutes: int}>, total: ?int, estimate: ?string, over: bool, url: ?string}>
+     * @return array<string, array{title: string, note: ?string, context: ?string, minutes: int, items: array<int, array{number: string, title: string, minutes: int}>, total: ?int, estimate: ?string, over: bool, url: ?string}>
      */
     public function rows(): array
     {
@@ -325,39 +337,46 @@ class TimeReportWidget extends TableWidget
     }
 
     /**
-     * Les lignes de `BY_PROJECT` : les `LAST_PROJECTS` projets les plus récemment travaillés, le plus récent d'abord,
-     * sans la TMA ; chacun avec son temps de tous les mois et, sous lui, ses mois (`monthsOf()`).
+     * Les lignes de `BY_PROJECT` : les `LAST_PROJECTS` projets les plus récemment travaillés (une tâche ou un ticket de
+     * TMA du projet), le plus récent d'abord, sans la ligne de la TMA ; chacun avec son temps de tous les mois, tickets
+     * compris (la fourchette se compare à lui) et, sous lui, ses tickets (`tma`, sans mois) puis ses mois de tâches
+     * (`monthsOf()`).
      *
-     * @return array<string, array{title: string, context: ?string, minutes: int, months: array<string, array{minutes: int, items: array<int, array{number: string, title: string, minutes: int}>}>, estimate: ?string, over: bool, url: ?string}>
+     * @return array<string, array{title: string, context: ?string, minutes: int, tma: array{minutes: int, items: array<int, array{number: string, title: string, minutes: int}>}|null, months: array<string, array{minutes: int, items: array<int, array{number: string, title: string, minutes: int}>}>, estimate: ?string, over: bool, url: ?string}>
      */
     public function projectRows(): array
     {
-        return $this->projectRows ??= $this->tasksSpent()
+        return $this->projectRows ??= $this->monthlySpent(ProjectTask::class)
+            ->concat($this->monthlySpent(Ticket::class))
             ->groupBy(fn (array $spent): string => 'project-'.($spent['subject']->project_id ?? 0))
             ->sortByDesc(fn (Collection $spent): string => (string) $spent->max('recency'))
             ->take(self::LAST_PROJECTS)
             ->map(function (Collection $spent): array {
-                $months = $this->monthsOf($spent);
-                $minutes = (int) array_sum(array_column($months, 'minutes'));
+                [$tickets, $tasks] = $spent->partition(fn (array $spent): bool => $spent['subject'] instanceof Ticket);
+                $months = $this->monthsOf($tasks);
+                $tma = $this->tmaOf($tickets);
+                $minutes = (int) array_sum(array_column($months, 'minutes')) + ($tma['minutes'] ?? 0);
 
-                return [...$this->projectRow($spent->first()['subject']->project, $minutes), 'minutes' => $minutes, 'months' => $months];
+                return [...$this->projectRow($spent->first()['subject']->project, $minutes), 'minutes' => $minutes, 'tma' => $tma, 'months' => $months];
             })
             ->all();
     }
 
     /**
-     * La TMA d'abord (une ligne par application dans le maître), puis les projets, du plus de temps au moins ; sous
-     * chaque ligne, ses tickets ou ses tâches.
+     * La TMA d'abord (une ligne par application dans le maître), tous ses tickets compris, ceux rangés dans un projet
+     * aussi ; puis les projets, leurs tâches seules, du plus de temps au moins ; sous chaque ligne, ses tickets ou ses
+     * tâches.
      *
      * @param  Collection<int, array{subject: Ticket, minutes: int}>  $tickets
      * @param  Collection<int, array{subject: ProjectTask, minutes: int}>  $tasks
-     * @return array<string, array{title: string, context: ?string, minutes: int, items: array<int, array{number: string, title: string, minutes: int}>, total: ?int, estimate: ?string, over: bool, url: ?string}>
+     * @return array<string, array{title: string, note: ?string, context: ?string, minutes: int, items: array<int, array{number: string, title: string, minutes: int}>, total: ?int, estimate: ?string, over: bool, url: ?string}>
      */
     protected function grouped(Collection $tickets, Collection $tasks): array
     {
         $tma = $tickets->groupBy(fn (array $spent): string => $spent['subject']->source_instance_uid)
             ->map(fn (Collection $spent, string $uid): array => [
                 'title' => __('filament-tma::widgets.time_report.tma'),
+                'note' => null,
                 'context' => Tma::isMaster() ? Terms::clientOrInstance($uid) : null,
                 'minutes' => (int) $spent->sum('minutes'),
                 'items' => $this->itemsOf($spent),
@@ -369,14 +388,18 @@ class TimeReportWidget extends TableWidget
             ->sortByDesc('minutes')
             ->mapWithKeys(fn (array $row, string $uid): array => ['tma-'.$uid => $row]);
 
+        // Les projets qui ont des tickets de TMA : leur temps est dans la TMA, on le dit.
+        $withTickets = Ticket::query()->whereNotNull('project_id')->distinct()->pluck('project_id')->flip();
+
         $projects = $tasks->groupBy(fn (array $spent): string => (string) ($spent['subject']->project_id ?? 0))
-            ->map(function (Collection $spent): array {
+            ->map(function (Collection $spent) use ($withTickets): array {
                 /** @var Project|null $project */
                 $project = $spent->first()['subject']->project;
                 $total = $project?->timeTotals()['total_minutes'];
 
                 return [
                     ...$this->projectRow($project, (int) $total),
+                    'note' => $project !== null && $withTickets->has($project->getKey()) ? __('filament-tma::widgets.time_report.without_tma_tickets') : null,
                     'minutes' => (int) $spent->sum('minutes'),
                     'items' => $this->itemsOf($spent),
                     'total' => $total,
@@ -405,41 +428,43 @@ class TimeReportWidget extends TableWidget
     }
 
     /**
-     * Toutes les tâches où du temps a été passé (pas celles supprimées), et leur temps mois par mois : dans le maître,
-     * d'après les saisies ; chez le client, d'après les totaux reçus. `recency` range de la plus récemment travaillée à
-     * la moins (maître : le dernier jour saisi, puis la dernière saisie ; client : le dernier mois, puis la dernière
-     * activité).
+     * Pour `BY_PROJECT` : toutes les tâches, ou tous les tickets rangés dans un projet, où du temps a été passé (pas
+     * ceux supprimés), et leur temps mois par mois : dans le maître, d'après les saisies ; chez le client, d'après les
+     * totaux reçus. `recency` range du plus récemment travaillé au moins (maître : le dernier jour saisi, puis la
+     * dernière saisie ; client : le dernier mois, puis la dernière activité).
      *
-     * @return Collection<int, array{subject: ProjectTask, by_month: array<string, int>, recency: string}>
+     * @param  class-string<ProjectTask|Ticket>  $model
+     * @return Collection<int, array{subject: ProjectTask|Ticket, by_month: array<string, int>, recency: string}>
      */
-    protected function tasksSpent(): Collection
+    protected function monthlySpent(string $model): Collection
     {
-        $query = ProjectTask::query()->with('project.targetInstance');
+        $inProject = fn (Builder $query): Builder => $model === Ticket::class ? $query->whereNotNull('project_id') : $query;
+        $query = $inProject($model::query()->with('project.targetInstance'));
 
         if (! Tma::isMaster()) {
             return $query->whereNotNull('time_by_month')->get()
-                ->map(fn (ProjectTask $task): array => [
-                    'subject' => $task,
-                    'by_month' => array_filter(array_map('intval', (array) $task->time_by_month)),
-                    'recency' => sprintf('%s %010d', collect((array) $task->time_by_month)->filter()->keys()->max(), $task->last_activity_at?->getTimestamp() ?? 0),
+                ->map(fn (Trackable $subject): array => [
+                    'subject' => $subject,
+                    'by_month' => array_filter(array_map('intval', (array) $subject->time_by_month)),
+                    'recency' => sprintf('%s %010d', collect((array) $subject->time_by_month)->filter()->keys()->max(), $subject->last_activity_at?->getTimestamp() ?? 0),
                 ])
                 ->filter(fn (array $spent): bool => $spent['by_month'] !== [])
                 ->values();
         }
 
         $days = TimeEntry::query()
-            ->whereHasMorph('subject', [ProjectTask::class])
+            ->whereHasMorph('subject', [$model], fn (Builder $subject): Builder => $inProject($subject))
             ->select(['subject_id', 'worked_on'])
             ->selectRaw('sum(minutes) as minutes, max(created_at) as last_created_at')
             ->groupBy('subject_id', 'worked_on')
             ->get()
             ->groupBy('subject_id');
 
-        $tasks = $query->whereKey($days->keys()->all())->get()->keyBy(fn (ProjectTask $task): int => $task->getKey());
+        $subjects = $query->whereKey($days->keys()->all())->get()->keyBy(fn (Trackable $subject): int => $subject->getKey());
 
         return $days
             ->map(fn (Collection $days, int $id): array => [
-                'subject' => $tasks[$id] ?? null,
+                'subject' => $subjects[$id] ?? null,
                 'by_month' => $days->groupBy(fn (TimeEntry $day): string => $day->worked_on->format('Y-m'))
                     ->map(fn (Collection $days): int => (int) $days->sum('minutes'))
                     ->filter()
@@ -466,6 +491,24 @@ class TimeReportWidget extends TableWidget
             ->sortKeys()
             ->map(fn (Collection $spent): array => ['minutes' => (int) $spent->sum('minutes'), 'items' => $this->itemsOf($spent)])
             ->all();
+    }
+
+    /**
+     * Sous une ligne de `BY_PROJECT`, ses tickets de TMA, tous mois confondus : leur temps, et chacun avec le sien ; null
+     * sans ticket.
+     *
+     * @param  Collection<int, array{subject: Ticket, by_month: array<string, int>}>  $spent
+     * @return array{minutes: int, items: array<int, array{number: string, title: string, minutes: int}>}|null
+     */
+    protected function tmaOf(Collection $spent): ?array
+    {
+        if ($spent->isEmpty()) {
+            return null;
+        }
+
+        $tickets = $spent->map(fn (array $spent): array => ['subject' => $spent['subject'], 'minutes' => (int) array_sum($spent['by_month'])]);
+
+        return ['minutes' => (int) $tickets->sum('minutes'), 'items' => $this->itemsOf($tickets)];
     }
 
     /**
@@ -524,29 +567,42 @@ class TimeReportWidget extends TableWidget
     }
 
     /**
-     * Sous une ligne de `BY_PROJECT`, une ligne par mois, du plus ancien au plus récent : « Octobre 2026 (T-0001
-     * Maquettes, T-0002 Export) · 5 h », le début du titre seulement (en entier au survol, avec son temps du mois),
-     * « et N autres » au-delà de `ITEMS` (un clic montre les autres, `expandable()`). Au-delà de `MONTHS` mois, les
-     * plus anciens sont réunis en tête : « 3 mois plus tôt · 2 j ».
+     * Sous une ligne de `BY_PROJECT` : ses tickets de TMA d'abord, tous mois confondus, « TMA (DES-0012 Export,
+     * DES-0015 Relance) · 3 h » ; puis une ligne par mois, du plus ancien au plus récent : « Octobre 2026 (T-0001
+     * Maquettes, T-0002 Export) · 5 h ». Le début du titre seulement (en entier au survol, avec son temps), « et N
+     * autres » au-delà de `ITEMS` (un clic montre les autres, `expandable()`). Au-delà de `MONTHS` mois, les plus
+     * anciens sont réunis sous les tickets : « 3 mois plus tôt · 2 j ».
      */
     protected function months(array $record): HtmlString
     {
         $months = collect($record['months']);
         $earlier = $months->slice(0, max(0, $months->count() - self::MONTHS));
 
-        $lines = $months->slice($earlier->count())->map(function (array $spent, string $month): string {
-            $names = collect($spent['items'])
-                ->map(fn (array $item): string => '<span title="'.e($item['number'].' '.$item['title'].' · '.Duration::format($item['minutes'], self::ITEM_UNIT)).'">'.e($item['number'].' '.Str::limit($item['title'], self::TITLE_START, '…')).'</span>');
-
-            return e(static::monthName($month)).' ('.$this->expandable($names, ', ').') · <strong>'.e(Duration::format($spent['minutes'], self::ITEM_UNIT)).'</strong>';
-        });
+        $lines = $months->slice($earlier->count())->map(fn (array $spent, string $month): string => $this->line(static::monthName($month), $spent));
 
         if ($earlier->isNotEmpty()) {
             $lines->prepend(e(trans_choice('filament-tma::widgets.time_report.earlier_months', $earlier->count(), ['n' => $earlier->count()]))
                 .' · <strong>'.e(Duration::format((int) $earlier->sum('minutes'), self::ITEM_UNIT)).'</strong>');
         }
 
+        if (($record['tma'] ?? null) !== null) {
+            $lines->prepend($this->line(__('filament-tma::widgets.time_report.tma'), $record['tma']));
+        }
+
         return new HtmlString($lines->implode('<br>'));
+    }
+
+    /**
+     * Une ligne sous un projet : « Octobre 2026 (T-0001 Maquettes, T-0002 Export) · 5 h », ou « TMA (…) · 3 h ».
+     *
+     * @param  array{minutes: int, items: array<int, array{number: string, title: string, minutes: int}>}  $spent
+     */
+    protected function line(string $label, array $spent): string
+    {
+        $names = collect($spent['items'])
+            ->map(fn (array $item): string => '<span title="'.e($item['number'].' '.$item['title'].' · '.Duration::format($item['minutes'], self::ITEM_UNIT)).'">'.e($item['number'].' '.Str::limit($item['title'], self::TITLE_START, '…')).'</span>');
+
+        return e($label).' ('.$this->expandable($names, ', ').') · <strong>'.e(Duration::format($spent['minutes'], self::ITEM_UNIT)).'</strong>';
     }
 
     /**

@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Les tâches d'un projet, leur temps ; une ligne ouvre la tâche, « Nouvelle tâche » en crée une dans
- * ce projet (maître).
+ * ce projet (maître). Ses tickets de TMA sont dans l'onglet d'à côté (`TicketsRelationManager`).
  */
 class TasksRelationManager extends RelationManager
 {

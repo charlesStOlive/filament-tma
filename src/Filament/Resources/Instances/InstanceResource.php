@@ -23,6 +23,7 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -106,6 +107,10 @@ class InstanceResource extends Resource implements HasKnowledgeBase
                     ->hintAction(Help::action('tma.demarrer.identifiant', __('filament-tma::instances.help.uid'))),
                 TextInput::make('url')->label(__('filament-tma::instances.fields.base_url'))->required()->url()->maxLength(255)->columnSpanFull()
                     ->helperText(__('filament-tma::instances.fields.base_url_help'))
+                    ->hintAction(Help::action('tma.demarrer.adresse', __('filament-tma::instances.help.base_url'))),
+                TextInput::make('panel_url')->label(__('filament-tma::instances.fields.panel_url'))->url()->maxLength(255)->columnSpanFull()
+                    ->placeholder(fn (Get $get): ?string => filled($get('url')) ? rtrim((string) $get('url'), '/').'/admin' : null)
+                    ->helperText(__('filament-tma::instances.fields.panel_url_help'))
                     ->hintAction(Help::action('tma.demarrer.adresse', __('filament-tma::instances.help.base_url'))),
                 Select::make('client_id')->label(__('filament-tma::common.client'))
                     ->visible(filled($clientModel))

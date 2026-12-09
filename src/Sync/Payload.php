@@ -35,7 +35,7 @@ final class Payload
     /** @return array<string, mixed> */
     public static function ticket(Ticket $ticket): array
     {
-        $ticket->loadMissing(['requester', 'assignee', 'createdBy', 'task']);
+        $ticket->loadMissing(['requester', 'assignee', 'createdBy', 'task', 'project']);
 
         return [
             'ulid' => $ticket->ulid,
@@ -48,6 +48,7 @@ final class Payload
             'opening' => $ticket->opening->value,
             'state' => $ticket->state::getMorphClass(),
             'task_ulid' => $ticket->task?->ulid,
+            'project_ulid' => $ticket->project?->ulid,
             'requester' => self::actor($ticket->requester),
             'assignee' => self::actor($ticket->assignee),
             'created_by' => self::actor($ticket->createdBy),

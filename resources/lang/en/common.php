@@ -2,6 +2,7 @@
 
 return [
     'application' => 'Application',
+    'copy_failed' => 'The browser refused to copy: copy the text below.',
     'date_to' => 'To',
     'what_was_done' => 'What was done',
     'client' => 'Client',

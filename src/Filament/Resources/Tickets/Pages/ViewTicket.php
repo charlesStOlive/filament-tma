@@ -12,6 +12,8 @@ use CharlesStOlive\FilamentTma\Filament\Resources\Tickets\Schemas\TicketInfolist
 use CharlesStOlive\FilamentTma\Filament\Resources\Tickets\TicketResource;
 use CharlesStOlive\FilamentTma\Jobs\PushToInstance;
 use CharlesStOlive\FilamentTma\Models\Ticket;
+use CharlesStOlive\FilamentTma\Support\ClientLinks;
+use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
 use Filament\Actions\Action;
@@ -51,11 +53,23 @@ class ViewTicket extends ViewRecord
         return [
             ...MoveAction::all(),
             NotificationActions::remind(),
+            TicketResource::copyClientLinkAction()->iconButton(),
             ActionGroup::make([
                 EditAction::make(),
+                $this->openAtClientAction(),
                 $this->resyncAction(),
             ]),
         ];
+    }
+
+    /** Maître : « Ouvrir chez EDM » — la fiche du ticket dans son application cliente, dans un nouvel onglet. */
+    protected function openAtClientAction(): Action
+    {
+        return Action::make('openAtClient')
+            ->label(fn (Ticket $record): string => __('filament-tma::tickets.client_link.open', ['client' => Terms::clientOrInstance($record->source_instance_uid)]))
+            ->icon('heroicon-m-arrow-top-right-on-square')
+            ->url(fn (Ticket $record): ?string => ClientLinks::ticket($record), shouldOpenInNewTab: true)
+            ->visible(fn (Ticket $record): bool => ClientLinks::ticket($record) !== null);
     }
 
     /** Maître : renvoyer un ticket du Support à son application (après une erreur, ou par précaution). */

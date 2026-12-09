@@ -27,6 +27,9 @@ use Illuminate\Support\Collection;
  * participants (`members()`). Y participent aussi, sans qu'on les nomme, les destinataires de ses tâches
  * (`participants()`) : c'est « Mes projets » sur le tableau de bord.
  *
+ * Des tickets de TMA peuvent y être rangés (`tickets()`) : ils restent des tickets de la TMA, leur temps n'entre pas
+ * dans celui du projet.
+ *
  * @property string $ulid
  * @property string $target_instance_uid
  * @property string $title
@@ -91,6 +94,15 @@ class Project extends Model
     public function tasks(): HasMany
     {
         return $this->hasMany(ProjectTask::class, 'project_id');
+    }
+
+    /**
+     * Ses tickets de TMA (`Ticket::project()`) : leur temps reste celui de la TMA, pas celui du projet
+     * (`timeTotals()`) ; le suivi des temps les montre à part, sous le projet.
+     */
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class, 'project_id');
     }
 
     /** Les participants nommés par le maître (des acteurs : membres du Support, correspondants du client). */

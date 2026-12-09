@@ -32,6 +32,8 @@ return [
         'uid_help' => 'Proposé d’office : gardez-le, l’application le recevra par « Configuration de l’application ». Si elle en a déjà un, collez le sien. Il ne change plus une fois des tickets reçus.',
         'base_url' => 'Adresse',
         'base_url_help' => 'La racine du site de l’application, telle que le Support la joint.',
+        'panel_url' => 'Adresse du panneau',
+        'panel_url_help' => 'Le panneau de l’application tel que le navigateur l’ouvre : les liens copiés pour le client (« Copier le lien chez EDM »). Vide : l’adresse ci-dessus suivie de /admin.',
         'active' => 'Active',
         'service_account' => 'Compte de service de l’application',
         'service_account_help' => 'Créé par le Support, sans rôle : c’est à son jeton qu’il reconnaît l’application.',

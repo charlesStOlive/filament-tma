@@ -3,6 +3,7 @@
 namespace CharlesStOlive\FilamentTma\Filament\Resources\Tickets\Schemas;
 
 use CharlesStOlive\FilamentTma\Enums\TicketOpening;
+use CharlesStOlive\FilamentTma\Filament\Resources\Projects\ProjectResource;
 use CharlesStOlive\FilamentTma\Filament\Resources\Tasks\TaskResource;
 use CharlesStOlive\FilamentTma\Filament\Schemas\RecipientsSection;
 use CharlesStOlive\FilamentTma\Models\Ticket;
@@ -89,6 +90,9 @@ class TicketInfolist
                         ->formatStateUsing(fn (Ticket $record): string => $record->task->number.' — '.$record->task->title)
                         ->url(fn (Ticket $record): ?string => TaskResource::canView($record->task) ? TaskResource::getUrl('view', ['record' => $record->task]) : null)
                         ->visible(fn (Ticket $record): bool => $record->task !== null),
+                    TextEntry::make('project.title')->label(__('filament-tma::tickets.project'))
+                        ->url(fn (Ticket $record): ?string => ProjectResource::canView($record->project) ? ProjectResource::getUrl('view', ['record' => $record->project]) : null)
+                        ->visible(fn (Ticket $record): bool => $record->project !== null),
                     // Les commits qui portent les messages du Support, du premier au dernier.
                     TextEntry::make('commits')->label(__('filament-tma::messages.commit.list'))
                         ->state(fn (Ticket $record): ?string => self::commits($record))

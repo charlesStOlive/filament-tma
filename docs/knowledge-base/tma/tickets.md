@@ -17,7 +17,8 @@ application** (celle où il a été ouvert) et, chez le Support, à **un seul cl
 modifiez autant que vous voulez.
 
 Depuis une [tâche projet](#modal-tma.taches), **Créer un ticket** ouvre la même page, préremplie avec la tâche ; le
-ticket reste lié à elle.
+ticket reste lié à elle, et entre dans son projet. Depuis la fiche d'un [projet](#modal-tma.projets), onglet
+**Tickets**, **Nouveau ticket** crée une demande rangée dans ce projet. La fiche du ticket cite alors son **Projet**.
 
 Ensuite, **Transmettre au Support** : la demande part au Support, qui la traitera et fera autorité. Si le Support ne
 répond pas, rien ne change et un message le dit : réessayez plus tard. Voir
@@ -119,6 +120,16 @@ reçue par courriel…), en **s'adressant** à lui (une idée, une question : il
 (le ticket est clos aussitôt). La personne du client est alors **Demandeur**, ou **Adressé à** quand le Support lui
 écrit. Il le publie tout de suite, ou le garde en brouillon. Voir
 [Les tickets écrits par le Support](#modal-tma.tickets.prepares).
+
+## Le lien du ticket chez le client
+
+Chez le Support, l'icône **Copier le lien chez EDM** (le maillon, en tête de la fiche et sur chaque ligne de la liste)
+met dans le presse-papiers l'adresse du ticket **dans l'application du client** : collée dans un courriel ou une
+messagerie, elle ouvre la fiche chez lui (après sa connexion s'il le faut). **Ouvrir chez EDM**, dans le menu **⋮** de
+la fiche, l'ouvre dans un nouvel onglet. Un brouillon n'a pas encore de lien : le client ne l'a pas.
+
+Le lien désigne le ticket par son identifiant commun aux deux applications, pas par son numéro d'ici. Il suit
+l'**adresse du panneau** de l'application cliente (voir [Les adresses des applications](#modal-tma.demarrer.adresse)).
 
 ## En détail
 

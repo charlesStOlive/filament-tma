@@ -94,6 +94,7 @@ final class Mirror
             ...(array_key_exists('task_ulid', $payload) ? [
                 'task_id' => filled($payload['task_ulid']) ? ProjectTask::query()->where('ulid', $payload['task_ulid'])->value('id') : null,
             ] : []),
+            ...self::ticketProject($ticket, $payload),
             'requester_actor_id' => self::actor($payload['requester'])?->getKey(),
             'assignee_actor_id' => self::actor($payload['assignee'] ?? null)?->getKey(),
             'created_by_actor_id' => self::actor($payload['created_by'] ?? $payload['requester'])?->getKey(),
@@ -115,6 +116,26 @@ final class Mirror
         $ticket->save();
 
         return $ticket;
+    }
+
+    /**
+     * Le projet d'un ticket reçu (`project_ulid`), s'il est connu ici et qu'il est celui de l'application du ticket.
+     * C'est le Support qui range un ticket dans un projet : le client prend toujours ce que dit le maître ; le maître ne
+     * le prend du client qu'à la transmission (un ticket créé dans un projet), puis garde le sien. Une application
+     * d'avant les projets des tickets ne l'envoie pas : rien ne change.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{project_id?: int|null}
+     */
+    private static function ticketProject(Ticket $ticket, array $payload): array
+    {
+        if (! array_key_exists('project_ulid', $payload) || (Tma::isMaster() && $ticket->exists)) {
+            return [];
+        }
+
+        return ['project_id' => filled($payload['project_ulid'])
+            ? Project::query()->where('ulid', $payload['project_ulid'])->where('target_instance_uid', $payload['source_instance_uid'] ?? $ticket->source_instance_uid)->value('id')
+            : null];
     }
 
     /**

@@ -20,12 +20,17 @@ use CharlesStOlive\FilamentTma\Models\Instance;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\States\Ticket\Draft;
 use CharlesStOlive\FilamentTma\States\Ticket\TicketState;
+use CharlesStOlive\FilamentTma\Support\ClientLinks;
+use CharlesStOlive\FilamentTma\Support\Clipboard;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Orthography;
+use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
 use CharlesStOlive\FilamentTma\Workflow\Context;
 use CharlesStOlive\FilamentTma\Workflow\TicketWorkflow;
+use Closure;
+use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -37,6 +42,7 @@ use Filament\Tables\Table;
 use Guava\FilamentKnowledgeBase\Contracts\HasKnowledgeBase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 /**
@@ -227,6 +233,7 @@ class TicketResource extends Resource implements HasKnowledgeBase
             ])
             ->recordActions([
                 ViewAction::make(),
+                static::copyClientLinkAction()->iconButton(),
             ]);
     }
 
@@ -255,6 +262,43 @@ class TicketResource extends Resource implements HasKnowledgeBase
     public static function showsOwnRequestsFirst(): bool
     {
         return Tma::isClient() && Agent::for(auth()->user()) === null;
+    }
+
+    /**
+     * Maître : « Copier le lien chez EDM » — l'adresse de la fiche du ticket dans son application cliente, à donner au
+     * client (`Support\ClientLinks`). Pour un ticket qu'elle a reçu (pas un brouillon).
+     */
+    public static function copyClientLinkAction(): Action
+    {
+        return Action::make('copyClientLink')
+            ->label(fn (Ticket $record): string => __('filament-tma::tickets.client_link.copy', ['client' => Terms::clientOrInstance($record->source_instance_uid)]))
+            ->tooltip(fn (Ticket $record): string => __('filament-tma::tickets.client_link.copy', ['client' => Terms::clientOrInstance($record->source_instance_uid)]))
+            ->icon('heroicon-m-link')
+            ->color('gray')
+            ->visible(fn (Ticket $record): bool => ClientLinks::ticket($record) !== null)
+            ->alpineClickHandler(fn (Ticket $record): string => Clipboard::js(
+                (string) ClientLinks::ticket($record),
+                __('filament-tma::tickets.client_link.copied', ['client' => Terms::clientOrInstance($record->source_instance_uid)]),
+            ));
+    }
+
+    /**
+     * La fiche s'ouvre par l'id d'ici (les liens de l'application) ou par l'ulid, l'identité commune à toutes les
+     * applications : le lien que le Support copie pour le client (`Support\ClientLinks`), qui n'y connaît pas l'id.
+     */
+    public static function resolveRecordRouteBinding(int|string $key, ?Closure $modifyQuery = null): ?Model
+    {
+        if (! is_string($key) || ! Str::isUlid($key)) {
+            return parent::resolveRecordRouteBinding($key, $modifyQuery);
+        }
+
+        $query = static::getRecordRouteBindingEloquentQuery();
+
+        if ($modifyQuery !== null) {
+            $query = $modifyQuery($query) ?? $query;
+        }
+
+        return $query->where($query->qualifyColumn('ulid'), strtolower($key))->first();
     }
 
     public static function getRelations(): array

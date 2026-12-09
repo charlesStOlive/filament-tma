@@ -13,6 +13,7 @@ return [
     'created_on_behalf' => 'Créé par :author en son nom.',
     'for_information' => 'Pour information : pas de réponse attendue.',
     'from_task' => 'À partir de la tâche',
+    'project' => 'Projet',
     'created_at' => 'Créé le',
     'fields' => [
         'client_application' => 'Application du client',
@@ -46,6 +47,12 @@ return [
         'save_draft' => 'Enregistrer le brouillon',
     ],
     'from_task_named' => 'À partir de la tâche :task',
+    'in_project_named' => 'Dans le projet « :project »',
+    'client_link' => [
+        'copy' => 'Copier le lien chez :client',
+        'copied' => 'Lien chez :client copié',
+        'open' => 'Ouvrir chez :client',
+    ],
     'errors' => [
         'requester_gone' => 'Ce demandeur n’est plus dans l’application.',
     ],

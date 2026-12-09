@@ -13,6 +13,7 @@ return [
     'created_on_behalf' => 'Created by :author on their behalf.',
     'for_information' => 'For information: no answer expected.',
     'from_task' => 'From the task',
+    'project' => 'Project',
     'created_at' => 'Created on',
     'fields' => [
         'client_application' => 'Client application',
@@ -46,6 +47,12 @@ return [
         'save_draft' => 'Save as draft',
     ],
     'from_task_named' => 'From the task :task',
+    'in_project_named' => 'In the project “:project”',
+    'client_link' => [
+        'copy' => 'Copy the :client link',
+        'copied' => ':client link copied',
+        'open' => 'Open at :client',
+    ],
     'errors' => [
         'requester_gone' => 'This requester is no longer in the application.',
     ],

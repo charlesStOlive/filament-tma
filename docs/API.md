@@ -94,6 +94,7 @@ Une personne, dans l'application où elle existe.
   "opening": "request|on_behalf|outreach|notice",
   "state": "draft|submitted|in_progress|awaiting_requester|paused|pending_validation|closed|cancelled",
   "task_ulid": null,
+  "project_ulid": null,
   "requester": { "…acteur" }, "assignee": { "…acteur" } , "created_by": { "…acteur" },
   "submitted_at": "…", "taken_at": "…", "waiting_since": "…", "paused_until": "…",
   "validation_requested_at": "…", "closed_at": "…", "cancelled_at": "…",
@@ -114,6 +115,11 @@ sa publication). Absent (application d'avant), ce qu'on sait reste.
 
 `task_ulid` : la tâche projet dont le ticket est parti (« Créer un ticket » sur sa fiche), ou null. Celle qui reçoit
 le relie à sa copie de la tâche si elle la connaît ; absent, le lien qu'elle sait reste.
+
+`project_ulid` : le projet où le ticket est rangé (créé dans le projet ou depuis l'une de ses tâches, ou associé par le
+Support), ou null. Seul un projet de l'application du ticket est pris. Le client prend toujours celui du maître ; le
+maître ne le prend du client qu'à la transmission (`POST tickets`), puis garde le sien : c'est le Support qui range les
+tickets. Absent (application d'avant), le projet qu'elle sait reste.
 
 Le HTML (`description`, `body`) est nettoyé à la réception, quel qu'il soit.
 

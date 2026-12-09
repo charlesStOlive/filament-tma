@@ -384,6 +384,20 @@ Décisions du 14/10/2026 :
   que des notes.
 - **Ticket depuis une tâche** : « Créer un ticket » ouvre un ticket de TMA prérempli, lié à la tâche (`task_id`,
   `task_ulid` dans l'API), des deux côtés.
+- **Tickets d'un projet (09/12/2026)** : un ticket de TMA peut être rangé dans un projet (`tma_tickets.project_id`,
+  `project_ulid` dans l'API) : créé depuis l'une de ses tâches (le projet de la tâche), créé depuis l'onglet
+  « Tickets » de la fiche du projet (`?project=` sur la création, des deux côtés), ou associé ensuite par le **Support
+  seul** (maître, droit de modifier les projets), qui peut aussi l'en retirer ; un seul projet par ticket, de la même
+  application. Le maître fait autorité : il ne prend le projet du client qu'à la transmission. Le ticket reste un
+  ticket de la TMA : son temps compte dans la TMA (le forfait), pas dans `Project::timeTotals()`. Suivi des temps :
+  **par mois**, les tickets restent dans la ligne de la TMA et un projet qui a des tickets porte « (hors tickets de
+  TMA) » ; **par projet**, ses tickets viennent sous lui sur une ligne sans mois (« TMA (DES-0012 …) · 3 h »), avant
+  ses mois de tâches, et comptent dans son total, auquel se compare la fourchette.
+- **Lien d'un ticket chez le client (09/12/2026)** : le maître copie (« Copier le lien chez EDM », fiche et liste) ou
+  ouvre (« Ouvrir chez EDM », menu de la fiche) l'adresse de la fiche du ticket dans son application cliente :
+  `{panneau}/tma/tickets/{ulid}`, le panneau étant `tma_instances.panel_url` (« Adresse du panneau »), sinon
+  l'adresse de l'application suivie de /admin. Les fiches de ticket s'ouvrent aussi par l'ulid, des deux côtés
+  (`TicketResource::resolveRecordRouteBinding()`). Pas de lien pour un brouillon.
 - **Temps sur un message** : une saisie de temps peut porter sur un message ou une note de la fiche (`entry_id`).
 - **Le temps n'a plus de texte (15/10/2026)** : la colonne `description` des saisies disparaît. Une saisie porte sur
   un message ou une note existants, ou sur un **nouveau message** écrit avec elle dans l'historique de la fiche

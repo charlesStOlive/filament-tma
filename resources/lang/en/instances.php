@@ -31,6 +31,8 @@ return [
         'uid_regenerate' => 'Generate a new identifier',
         'uid_help' => 'Proposed by default: keep it, the application will receive it through “Application configuration”. If it already has one, paste it. It no longer changes once tickets have been received.',
         'base_url' => 'Address',
+        'panel_url' => 'Panel address',
+        'panel_url_help' => 'The application’s panel as the browser opens it: the links copied for the client (“Copy the EDM link”). Empty: the address above followed by /admin.',
         'base_url_help' => 'The root of the application’s site, as the Support reaches it.',
         'active' => 'Active',
         'service_account' => 'Application service account',

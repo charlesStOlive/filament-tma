@@ -63,5 +63,6 @@ return [
         'copied' => 'Copied to the clipboard',
         'copy_failed' => 'The browser refused to copy',
         'show_less' => 'Show less',
+        'without_tma_tickets' => 'TMA tickets excluded',
     ],
 ];

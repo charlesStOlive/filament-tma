@@ -7,6 +7,7 @@ use CharlesStOlive\FilamentTma\Filament\Resources\Projects\Pages\EditProject;
 use CharlesStOlive\FilamentTma\Filament\Resources\Projects\Pages\ListProjects;
 use CharlesStOlive\FilamentTma\Filament\Resources\Projects\Pages\ViewProject;
 use CharlesStOlive\FilamentTma\Filament\Resources\Projects\RelationManagers\TasksRelationManager;
+use CharlesStOlive\FilamentTma\Filament\Resources\Projects\RelationManagers\TicketsRelationManager;
 use CharlesStOlive\FilamentTma\Filament\Resources\Tasks\TaskResource;
 use CharlesStOlive\FilamentTma\Models\Actor;
 use CharlesStOlive\FilamentTma\Models\Instance;
@@ -95,11 +96,11 @@ class ProjectResource extends Resource implements HasKnowledgeBase
         return Tma::isMaster() && parent::canEdit($record);
     }
 
-    /** Un projet vide seulement : ses tâches gardent leur projet. */
+    /** Un projet vide seulement : ses tâches et ses tickets gardent leur projet. */
     public static function canDelete(Model $record): bool
     {
         /** @var Project $record */
-        return Tma::isMaster() && ! $record->tasks()->exists() && parent::canDelete($record);
+        return Tma::isMaster() && ! $record->tasks()->exists() && ! $record->tickets()->exists() && parent::canDelete($record);
     }
 
     /** Le menu d'aide de la page : les projets, leurs tâches, le temps passé. */
@@ -441,9 +442,10 @@ class ProjectResource extends Resource implements HasKnowledgeBase
         return new HtmlString('<a href="'.e($listUrl).'" class="fi-link font-semibold">'.e(trans_choice('filament-tma::projects.columns.tasks_in_progress', $ongoing->count(), ['n' => $ongoing->count()])).'</a><br>'.$lines->implode('<br>'));
     }
 
+    /** Deux onglets sous la fiche : ses tâches, puis ses tickets de TMA. */
     public static function getRelations(): array
     {
-        return [TasksRelationManager::class];
+        return [TasksRelationManager::class, TicketsRelationManager::class];
     }
 
     public static function getPages(): array

@@ -63,5 +63,6 @@ return [
         'copied' => 'Copié dans le presse-papiers',
         'copy_failed' => 'Le navigateur a refusé la copie',
         'show_less' => 'Masquer',
+        'without_tma_tickets' => 'hors tickets de TMA',
     ],
 ];

@@ -95,7 +95,8 @@ d'une page à l'autre. L'onglet **Notes** les montre toutes.
 **Créer un ticket**, en tête de la fiche, ouvre un ticket de TMA qui reprend le titre, la description et
 l'application de la tâche ; on les ajuste avant d'enregistrer. Le ticket suit ensuite son propre cycle (voir
 [Les tickets](#modal-tma.tickets)) et reste lié à la tâche : la fiche du ticket la cite, le volet de la tâche liste
-ses tickets.
+ses tickets. Il entre aussi dans le projet de la tâche (onglet **Tickets** de la fiche du projet, voir
+[Les projets](#modal-tma.projets)).
 
 ## Sur le tableau de bord
 
@@ -106,17 +107,21 @@ ses tickets.
   ou ses tâches et leur temps du mois, en heures, en jours ou en minutes selon leur durée (les cinq premiers ; un clic
   sur « et N autres » montre les autres, « Masquer » les replie). Pour un projet, en plus, son
   temps cumulé (en jours) et sa fourchette (en rouge au-delà). Les flèches passent au mois précédent (s'il y a du temps
-  avant) et au suivant (jusqu'au mois en cours) ; le nom du mois ramène au mois en cours.
-- Le bouton **Par projet** montre les 5 derniers projets où du temps a été passé (le plus récent d'abord, sans la
-  TMA), avec tout leur temps, quel que soit le mois, et leur fourchette (en rouge au-delà). Sous chacun, une ligne par
-  mois, du plus ancien au plus récent : ses tâches (le numéro et le début du titre ; au survol, le titre entier et le
-  temps de la tâche ce mois-là) et le temps du mois, par exemple « Octobre 2026 (T-0001 Maquettes, T-0002 Export) ·
-  5 h » ; au-delà de cinq tâches, « et N autres » les montre toutes. Au-delà de six mois, les plus
-  anciens sont réunis en tête (« 3 mois plus tôt »). **Par mois** revient au mois.
+  avant) et au suivant (jusqu'au mois en cours) ; le nom du mois ramène au mois en cours. Les tickets rangés dans un
+  projet restent dans la ligne de la TMA ; le projet ne compte que ses tâches, et le dit s'il a des tickets :
+  « Portail parrain (hors tickets de TMA) ».
+- Le bouton **Par projet** montre les 5 derniers projets où du temps a été passé, sur leurs tâches ou leurs tickets
+  (le plus récent d'abord, sans la ligne de la TMA), avec tout leur temps, quel que soit le mois, **tickets compris**,
+  et leur fourchette (en rouge quand ce total la dépasse). Sous chacun, d'abord ses tickets de TMA sur une ligne, sans
+  mois : « TMA (DES-0012 Export, DES-0015 Relance) · 3 h » ; puis une ligne par mois, du plus ancien au plus récent :
+  ses tâches (le numéro et le début du titre ; au survol, le titre entier et le temps de la tâche ce mois-là) et le
+  temps du mois, par exemple « Octobre 2026 (T-0001 Maquettes, T-0002 Export) · 5 h » ; au-delà de cinq tickets ou
+  tâches, « et N autres » les montre tous. Au-delà de six mois, les plus anciens sont réunis sous les tickets
+  (« 3 mois plus tôt »). **Par mois** revient au mois.
 - Le bouton **Copier** (le presse-papiers, à droite) met le tableau montré dans le presse-papiers, **en HTML** (collé
   dans un courriel ou un document, il reste un tableau ; ailleurs, c'est son code) ou **en Markdown** (le code). Par
   mois, la copie reprend tous les tickets et les tâches de chaque ligne, pas seulement les cinq premiers ; par projet,
-  tous les mois, avec les titres entiers.
+  la ligne des tickets et tous les mois, avec les titres entiers.
 
 Le suivi des temps montre **tous** les temps, quels que soient les destinataires : il ne s'affiche qu'avec le droit
 « Voir le suivi des temps (tableau de bord) » (`tma.task.time-report`). Chez le Support, les temps sont ceux des

@@ -8,6 +8,7 @@ use CharlesStOlive\FilamentTma\Events\TicketCreated;
 use CharlesStOlive\FilamentTma\Events\TicketTransitioned;
 use CharlesStOlive\FilamentTma\Models\Actor;
 use CharlesStOlive\FilamentTma\Models\Instance;
+use CharlesStOlive\FilamentTma\Models\Project;
 use CharlesStOlive\FilamentTma\Models\StateTransition;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\States\Ticket\Draft;
@@ -287,7 +288,7 @@ class TicketWorkflow
      * Le maître prépare un ticket pour une application cliente, au nom de l'un de ses correspondants (addendum §3.5) :
      * un brouillon invisible chez le client jusqu'à sa publication (tout de suite, ou à `publish_at`).
      *
-     * @param  array<string, mixed>  $attributes  title, description, priority, publish_at
+     * @param  array<string, mixed>  $attributes  title, description, priority, publish_at, task_id, project_id
      * @param  array{id: string, name: string, email?: string|null}  $requester  un utilisateur de l'application (`Sync\RemoteUsers`)
      */
     public function createForClient(Instance $instance, array $requester, array $attributes, Context $context): Ticket
@@ -304,6 +305,7 @@ class TicketWorkflow
 
         $ticket = Ticket::create([
             ...collect($attributes)->only(['title', 'description', 'priority', 'publish_at', 'task_id'])->all(),
+            'project_id' => self::projectOf($attributes, $instance->uid),
             // Au nom d'un client, ou le Support qui s'adresse à lui, ou qui l'informe.
             'opening' => in_array($opening = TicketOpening::tryFrom((string) ($attributes['opening'] ?? '')), TicketOpening::forSupport(), true) ? $opening : TicketOpening::OnBehalf,
             'source_instance_uid' => $instance->uid,
@@ -329,7 +331,8 @@ class TicketWorkflow
      * Crée une demande en brouillon, au nom du correspondant du Support du contexte. Dans le maître, un ticket se
      * prépare pour un client (`createForClient()`).
      *
-     * @param  array<string, mixed>  $attributes  title, description, priority, task_id (la tâche dont il part)
+     * @param  array<string, mixed>  $attributes  title, description, priority, task_id (la tâche dont il part), project_id
+     *                                            (le projet où il est créé ; sinon celui de la tâche)
      */
     public function create(array $attributes, Context $context): Ticket
     {
@@ -343,6 +346,7 @@ class TicketWorkflow
 
         $ticket = Ticket::create([
             ...collect($attributes)->only(['title', 'description', 'priority', 'task_id'])->all(),
+            'project_id' => self::projectOf($attributes, Tma::instanceUid()),
             'requester_actor_id' => $context->actor->getKey(),
             'created_by_actor_id' => $context->actor->getKey(),
         ]);
@@ -353,6 +357,18 @@ class TicketWorkflow
         event(new TicketCreated($ticket, $context));
 
         return $ticket;
+    }
+
+    /**
+     * Le projet où le ticket est créé, s'il est bien un projet de son application ; sans projet, celui de la tâche dont
+     * il part (`Ticket::booted()`).
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private static function projectOf(array $attributes, string $instanceUid): ?int
+    {
+        return blank($attributes['project_id'] ?? null) ? null
+            : Project::query()->whereKey($attributes['project_id'])->where('target_instance_uid', $instanceUid)->value('id');
     }
 
     /** Faire une demande : le droit de créer, et être correspondant du Support (client) ou membre du Support (maître). */

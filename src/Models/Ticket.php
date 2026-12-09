@@ -7,6 +7,7 @@ use CharlesStOlive\FilamentTma\Enums\Priority;
 use CharlesStOlive\FilamentTma\Enums\Side;
 use CharlesStOlive\FilamentTma\Enums\SyncStatus;
 use CharlesStOlive\FilamentTma\Enums\TicketOpening;
+use CharlesStOlive\FilamentTma\Events\TicketUpdated;
 use CharlesStOlive\FilamentTma\Models\Concerns\HasAttachments;
 use CharlesStOlive\FilamentTma\Models\Concerns\IsTrackable;
 use CharlesStOlive\FilamentTma\States\Ticket\Draft;
@@ -45,6 +46,7 @@ use Spatie\ModelStates\HasStates;
  * @property string|null $description
  * @property Priority $priority
  * @property TicketOpening $opening comment il s'est ouvert : demande du client, ou écrit par le Support
+ * @property int|null $project_id le projet où il est rangé (`project()`)
  * @property TicketState $state
  * @property SyncStatus $sync_status
  */
@@ -102,6 +104,11 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
             $ticket->created_on_instance_uid ??= Tma::instanceUid();
             $ticket->last_activity_at ??= now();
             $ticket->number ??= static::nextNumber($ticket->created_on_instance_uid);
+
+            // Parti d'une tâche, il entre dans son projet.
+            if ($ticket->project_id === null && $ticket->task_id !== null) {
+                $ticket->project_id = ProjectTask::query()->whereKey($ticket->task_id)->value('project_id');
+            }
         });
 
         static::saving(function (Ticket $ticket): void {
@@ -156,6 +163,34 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
     public function task(): BelongsTo
     {
         return $this->belongsTo(ProjectTask::class, 'task_id');
+    }
+
+    /**
+     * Le projet du ticket : créé dans le projet ou depuis l'une de ses tâches, ou associé ensuite par le Support. Il
+     * reste un ticket de TMA : son temps compte dans la TMA (le forfait), et le projet ne fait que le citer.
+     */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class, 'project_id');
+    }
+
+    /**
+     * Le Support range le ticket dans un projet de son application, ou l'en sort (`null`) ; le changement part chez le
+     * client (`TicketUpdated`, `Listeners\QueuePush`).
+     */
+    public function putInProject(?Project $project): void
+    {
+        if ($project !== null && $project->target_instance_uid !== $this->source_instance_uid) {
+            throw new \InvalidArgumentException("Le projet {$project->ulid} n'est pas celui de l'application du ticket {$this->number}.");
+        }
+
+        if ((string) $this->project_id === (string) $project?->getKey()) {
+            return;
+        }
+
+        $this->forceFill(['project_id' => $project?->getKey()])->save();
+
+        event(new TicketUpdated($this));
     }
 
     /** L'échange s'arrête avec le ticket ; les notes restent possibles. */
