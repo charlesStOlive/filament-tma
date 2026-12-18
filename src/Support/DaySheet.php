@@ -30,13 +30,13 @@ final class DaySheet
     /**
      * @param  CarbonImmutable  $day  le jour (sa date seule compte)
      * @param  array<int, int>  $actorIds  la personne (`Actor::idsFor()`) : son temps
-     * @param  array<int, string>  $instances  les applications clientes retenues ; vide, toutes
+     * @param  DayFilters  $filters  ce qu'on garde des tickets et des tâches
      * @param  string  $timezone  le fuseau de la personne, où se lit le jour
      */
     public function __construct(
         public readonly CarbonImmutable $day,
         private readonly array $actorIds,
-        private readonly array $instances = [],
+        private readonly DayFilters $filters = new DayFilters,
         private readonly string $timezone = 'UTC',
     ) {}
 
@@ -61,11 +61,11 @@ final class DaySheet
             ->values()
             ->all();
 
-        $tickets = $this->openOnDay(Ticket::query(), 'source_instance_uid', self::TICKET_ENDS, ['closed_at', 'cancelled_at'], $withTime(new Ticket))
+        $tickets = $this->openOnDay(Ticket::query(), self::TICKET_ENDS, ['closed_at', 'cancelled_at'], $withTime(new Ticket))
             ->with(['project', 'requester', 'assignee'])
             ->get();
 
-        $tasks = $this->openOnDay(ProjectTask::query(), 'target_instance_uid', self::TASK_ENDS, ['done_at', 'cancelled_at'], $withTime(new ProjectTask), 'starts_on')
+        $tasks = $this->openOnDay(ProjectTask::query(), self::TASK_ENDS, ['done_at', 'cancelled_at'], $withTime(new ProjectTask), 'starts_on')
             ->with('project')
             ->get();
 
@@ -76,7 +76,7 @@ final class DaySheet
         ]);
     }
 
-    /** Le temps de la personne ce jour-là, dans les applications retenues ; avec `$nonBillable`, le non facturable seul. */
+    /** Le temps de la personne ce jour-là, sur ce que gardent les filtres ; avec `$nonBillable`, le non facturable seul. */
     public function dayMinutes(bool $nonBillable = false): int
     {
         return (int) $this->counted($nonBillable)->where('worked_on', $this->day->toDateString())->sum('minutes');
@@ -99,12 +99,11 @@ final class DaySheet
      * @param  array<int, int>  $ids
      * @param  string|null  $startsOn  la colonne du début saisi, s'il y en a une : il compte quand il précède la création
      */
-    private function openOnDay(Builder $query, string $instanceColumn, array $ends, array $endedAt, array $ids, ?string $startsOn = null): Builder
+    private function openOnDay(Builder $query, array $ends, array $endedAt, array $ids, ?string $startsOn = null): Builder
     {
-        [$start, $end] = $this->bounds();
+        [$start, $end] = DayFilters::bounds($this->day->toDateString(), $this->timezone);
 
-        return $query
-            ->when($this->instances !== [], fn (Builder $q): Builder => $q->whereIn($instanceColumn, $this->instances))
+        return $this->filters->apply($query, $this->timezone)
             ->where(fn (Builder $q): Builder => $q
                 ->where(fn (Builder $q): Builder => $q
                     ->where(fn (Builder $q): Builder => $q
@@ -130,31 +129,15 @@ final class DaySheet
     /** Les saisies comptées dans les sommes ; `$nonBillable` : celles d'une fiche qui a l'option (même supprimée). */
     private function counted(bool $nonBillable): Builder
     {
-        return $this->inInstances($this->myTime())
+        return $this->filtered($this->myTime())
             ->when($nonBillable, fn (Builder $q): Builder => $q->whereHasMorph('subject', [Ticket::class, ProjectTask::class],
                 fn (Builder $q): Builder => $q->withTrashed()->where('non_billable', true)));
     }
 
-    /** Les saisies sur un ticket ou une tâche des applications retenues. */
-    private function inInstances(Builder $query): Builder
+    /** Les saisies sur un ticket ou une tâche que gardent les filtres. */
+    private function filtered(Builder $query): Builder
     {
-        return $query->when($this->instances !== [], fn (Builder $q): Builder => $q->whereHasMorph('subject', [Ticket::class, ProjectTask::class],
-            fn (Builder $q, string $type): Builder => $q->whereIn($type === Ticket::class ? 'source_instance_uid' : 'target_instance_uid', $this->instances)));
-    }
-
-    /**
-     * Le début et la fin du jour, dans le fuseau de la personne, ramenés à celui de l'application (celui des dates
-     * enregistrées).
-     *
-     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
-     */
-    private function bounds(): array
-    {
-        $local = CarbonImmutable::parse($this->day->toDateString(), $this->timezone);
-
-        return [
-            $local->startOfDay()->setTimezone(config('app.timezone')),
-            $local->endOfDay()->setTimezone(config('app.timezone')),
-        ];
+        return $query->when(! $this->filters->isEmpty(), fn (Builder $q): Builder => $q->whereHasMorph('subject', [Ticket::class, ProjectTask::class],
+            fn (Builder $q): Builder => $this->filters->apply($q, $this->timezone)));
     }
 }

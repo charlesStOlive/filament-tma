@@ -58,8 +58,8 @@ Le temps se saisit aussi sur un ticket terminé : on reporte souvent une interve
 Chez le Support, **Support › Ma journée** montre une journée de travail, pour saisir son temps au fil de la journée sans
 ouvrir chaque fiche :
 
-- en haut, le **jour** : ‹ et › pour la veille et le lendemain, **Aujourd'hui**, ou le calendrier pour en choisir un
-  (pas de jour à venir) ;
+- en haut, le **jour** : ‹ et › pour la veille et le lendemain, **Aujourd'hui**, ou l'icône du calendrier, qui l'ouvre
+  aussitôt : un clic sur un jour le montre (pas de jour à venir) ;
 - la liste : les **tickets de TMA et les tâches projet ouverts ce jour-là**, que ce soit votre tour ou non (la colonne
   « En attente de » le dit), ceux **clos, annulés ou terminés le jour même**, et ceux où **vous avez saisi du temps**
   ce jour-là, quel que soit leur état ; un clic sur une ligne ouvre sa fiche. Une tâche créée après coup y est dès son
@@ -71,11 +71,15 @@ ouvrir chaque fiche :
 - l'**œil barré** masque une ligne qui ne vous intéresse pas, **le temps de la session** (jusqu'à la déconnexion) ;
   « N masquées » les montre pour les réafficher. Une ligne masquée revient d'elle-même les jours où vous y avez saisi du
   temps ;
-- le filtre **Application** ne garde que les applications clientes choisies (EDM…), et s'en souvient ;
+- les **filtres**, gardés d'une visite à l'autre (jusqu'à la déconnexion) : l'**application** cliente (EDM…) ; l'**état
+  des tickets** et l'**état des tâches**, qui ne trient chacun que les leurs (choisir un état de ticket laisse toutes les
+  tâches) ; et, de date à date, la **création** (le jour où la fiche a été créée, pas le début de la tâche) et la
+  **dernière activité** (message, changement d'état, temps saisi). Une seule des deux dates suffit ;
 - en bas : **le total du jour** (en heures) et, à côté, **celui du mois** du jour montré, avec leur part non facturable
   s'il y en a une : « 5 h (dont 1 h non facturable) ».
 
-Les totaux du bas et la colonne « Ce jour » ne comptent que **votre** temps ; « Total », celui de tout le Support.
+Les totaux du bas et la colonne « Ce jour » ne comptent que **votre** temps ; « Total », celui de tout le Support. Les
+totaux du bas suivent les filtres : ils ne comptent que les tickets et les tâches gardés.
 
 ## Modifier ou supprimer
 

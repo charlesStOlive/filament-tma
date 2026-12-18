@@ -12,6 +12,7 @@ use CharlesStOlive\FilamentTma\Models\Instance;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Support\Dates;
+use CharlesStOlive\FilamentTma\Support\DayFilters;
 use CharlesStOlive\FilamentTma\Support\DaySheet;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Help;
@@ -29,11 +30,12 @@ use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Size;
-use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\Indicator;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
@@ -52,8 +54,9 @@ use UnitEnum;
  * Une ligne masquée revient les jours où l'on y a saisi du temps. Une fiche qui a l'option « Non facturable » le dit
  * sous son titre. En bas : le temps du jour et celui du mois, et leur part non facturable.
  *
- * Le filtre « Application » (les applications clientes, c'est-à-dire les connexions, avec le client de chacune) se
- * garde dans la session, comme le reste.
+ * Les filtres (`Support\DayFilters`) se gardent dans la session, comme le reste, et les sommes du bas les suivent :
+ * l'application (les applications clientes, c'est-à-dire les connexions, avec le client de chacune), l'état des tickets,
+ * celui des tâches (chacun ne touche que les siens), et de date à date, la création et la dernière activité.
  */
 class MyDay extends Page implements HasTable
 {
@@ -80,8 +83,7 @@ class MyDay extends Page implements HasTable
 
     protected ?DaySheet $sheet = null;
 
-    /** @var array<int, string> les applications retenues par le filtre (vide : toutes) */
-    protected array $instances = [];
+    protected ?DayFilters $filters = null;
 
     public static function canAccess(): bool
     {
@@ -198,9 +200,23 @@ class MyDay extends Page implements HasTable
                 SelectFilter::make('instance')->label(__('filament-tma::day.filters.instance'))
                     ->options(fn (): array => static::instanceOptions())
                     ->multiple()
-                    ->placeholder(__('filament-tma::day.filters.all_instances')),
+                    ->placeholder(__('filament-tma::day.filters.all_instances'))
+                    ->columnSpan(['lg' => 2, '2xl' => 1]),
+                SelectFilter::make('ticket_state')->label(__('filament-tma::day.filters.ticket_state'))
+                    ->options(fn (): array => DayFilters::ticketStateOptions())
+                    ->multiple()
+                    ->placeholder(__('filament-tma::day.filters.all_states'))
+                    ->columnSpan(['lg' => 2, '2xl' => 1]),
+                SelectFilter::make('task_state')->label(__('filament-tma::day.filters.task_state'))
+                    ->options(fn (): array => DayFilters::taskStateOptions())
+                    ->multiple()
+                    ->placeholder(__('filament-tma::day.filters.all_states'))
+                    ->columnSpan(['lg' => 2, '2xl' => 1]),
+                static::periodFilter('created'),
+                static::periodFilter('activity'),
             ])
             ->filtersLayout(FiltersLayout::AboveContent)
+            ->filtersFormColumns(['sm' => 2, 'lg' => 6, '2xl' => 7])
             ->deferFilters(false)
             ->persistFiltersInSession()
             ->headerActions([
@@ -225,20 +241,10 @@ class MyDay extends Page implements HasTable
                     ->icon('heroicon-m-chevron-right')
                     ->disabled(fn (): bool => $this->day()->greaterThanOrEqualTo(static::today()))
                     ->action(fn () => $this->showDay($this->day()->addDay()->toDateString())),
+                // Le calendrier s'ouvre sous l'icône, sans fenêtre ; le jour choisi appelle `showDay()`.
                 Action::make('pickDay')
                     ->label(__('filament-tma::day.pick'))
-                    ->tooltip(__('filament-tma::day.pick'))
-                    ->iconButton()
-                    ->icon('heroicon-m-calendar')
-                    ->color('gray')
-                    ->modalWidth(Width::Small)
-                    ->modalSubmitActionLabel(__('filament-tma::day.show'))
-                    ->fillForm(fn (): array => ['day' => $this->day()->toDateString()])
-                    ->schema([
-                        DatePicker::make('day')->label(__('filament-tma::day.day'))->required()->native(false)
-                            ->maxDate(fn (): string => static::today()->toDateString()),
-                    ])
-                    ->action(fn (array $data) => $this->showDay(CarbonImmutable::parse($data['day'])->toDateString())),
+                    ->view('filament-tma::day.picker', fn (): array => ['max' => static::today()->toDateString()]),
                 Action::make('toggleHidden')
                     ->label(fn (): string => $this->showHidden
                         ? __('filament-tma::day.hide_hidden')
@@ -352,12 +358,33 @@ class MyDay extends Page implements HasTable
             ->all();
     }
 
+    /** Une période, de date à date (`created`, `activity`) : l'une des deux dates suffit. */
+    protected static function periodFilter(string $name): Filter
+    {
+        $label = fn (string $field, ?string $date = null): string => $date === null
+            ? __("filament-tma::day.filters.{$name}_{$field}")
+            : __("filament-tma::day.filters.{$name}_{$field}_date", ['date' => CarbonImmutable::parse($date)->format('d/m/Y')]);
+
+        return Filter::make($name)
+            ->schema([
+                DatePicker::make('from')->label($label('from')),
+                DatePicker::make('until')->label($label('until')),
+            ])
+            ->columns(['default' => 2])
+            ->columnSpan(['sm' => 2, 'lg' => 3, '2xl' => 2])
+            ->indicateUsing(fn (array $data): array => collect(['from', 'until'])
+                ->filter(fn (string $field): bool => DayFilters::date($data[$field] ?? null) !== null)
+                ->map(fn (string $field): Indicator => Indicator::make($label($field, DayFilters::date($data[$field])))->removeField($field))
+                ->values()
+                ->all());
+    }
+
     protected function applyFilters(?array $filters): void
     {
-        $instances = array_values(array_filter((array) ($filters['instance']['values'] ?? []), 'is_string'));
+        $filters = DayFilters::fromTable($filters);
 
-        if ($instances !== $this->instances) {
-            $this->instances = $instances;
+        if ($this->filters === null || $filters != $this->filters) {
+            $this->filters = $filters;
             $this->rows = null;
             $this->sheet = null;
         }
@@ -369,7 +396,7 @@ class MyDay extends Page implements HasTable
             $this->applyFilters($this->tableFilters);
         }
 
-        return $this->sheet ??= new DaySheet($this->day(), Actor::idsFor(auth()->user()), $this->instances, Dates::timezone());
+        return $this->sheet ??= new DaySheet($this->day(), Actor::idsFor(auth()->user()), $this->filters, Dates::timezone());
     }
 
     /** @return array<string, array<string, mixed>> */
