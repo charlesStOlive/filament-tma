@@ -111,6 +111,9 @@ final class TimeEntryForm
                 ->hintAction(Help::action('tma.temps.saisie', __('filament-tma::time.form.target_doc')))
                 ->columnSpanFull(),
             RichEditor::make('message')->label(__('filament-tma::common.what_was_done'))
+                // Son texte devient un nouveau message : il n'appartient pas à la ligne d'où s'ouvre la fenêtre, qui peut être
+                // un tableau (« Ma journée », `AgentTimeEntries`), dont l'éditeur de Filament ne veut pas.
+                ->model(Entry::class)
                 ->placeholder(__('filament-tma::time.form.summary_placeholder'))
                 ->helperText(__('filament-tma::time.form.target_empty'))
                 ->toolbarButtons([
