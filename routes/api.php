@@ -1,7 +1,6 @@
 <?php
 
 use CharlesStOlive\FilamentTma\Http\Controllers\Api\Client\AgentController as ClientAgentController;
-use CharlesStOlive\FilamentTma\Http\Controllers\Api\Client\AllowanceController;
 use CharlesStOlive\FilamentTma\Http\Controllers\Api\Client\SyncController;
 use CharlesStOlive\FilamentTma\Http\Controllers\Api\Client\UserController;
 use CharlesStOlive\FilamentTma\Http\Controllers\Api\Master\AgentController;
@@ -55,7 +54,6 @@ Route::prefix('api/tma/v1')
             Route::get('users', UserController::class)->name('users');
             Route::post('sync', [SyncController::class, 'sync'])->name('sync');
             Route::post('media/{owner}/{ulid}', [SyncController::class, 'media'])->name('media');
-            Route::post('allowances', AllowanceController::class)->name('allowances');
             Route::post('agents', [ClientAgentController::class, 'store'])->name('agents.store');
             Route::post('agents/unlink', [ClientAgentController::class, 'unlink'])->name('agents.unlink');
         });

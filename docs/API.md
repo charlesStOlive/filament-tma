@@ -92,6 +92,7 @@ Une personne, dans l'application où elle existe.
   "title": "Export des parrains", "description": "<p>…</p>",
   "priority": "low|normal|high|urgent",
   "opening": "request|on_behalf|outreach|notice",
+  "non_billable": false,
   "state": "draft|submitted|in_progress|awaiting_requester|paused|pending_validation|closed|cancelled",
   "task_ulid": null,
   "project_ulid": null,
@@ -112,6 +113,10 @@ reçoit par `POST media/ticket/{ulid}`. Absents (application d'avant), rien ne c
 `opening` : comment le ticket s'est ouvert — une demande du client (`request`), le Support au nom d'un client
 (`on_behalf`), le Support qui s'adresse au client et attend sa réponse (`outreach`), ou qui l'informe (`notice`, clos dès
 sa publication). Absent (application d'avant), ce qu'on sait reste.
+
+`non_billable` : l'option « Non facturable » du ticket (comme d'une tâche), pour tout son temps, sans rapport avec son
+état. Le client prend toujours celle du maître ; le maître ignore celle d'un client. Absente (maître d'avant l'option),
+ce qu'on sait reste.
 
 `task_ulid` : la tâche projet dont le ticket est parti (« Créer un ticket » sur sa fiche), ou null. Celle qui reçoit
 le relie à sa copie de la tâche si elle la connaît ; absent, le lien qu'elle sait reste.
@@ -175,6 +180,7 @@ Le HTML (`description`, `body`) est nettoyé à la réception, quel qu'il soit.
   "title": "Refonte de la page parrain", "description": "<p>…</p>",
   "state": "in_progress|done|cancelled",
   "starts_on": "2026-10-01", "due_on": "2026-11-15",
+  "non_billable": false,
   "assignee": { "…acteur" }, "created_by": { "…acteur" },
   "published_at": "…", "done_at": null, "cancelled_at": null, "last_activity_at": "…", "created_at": "…",
   "deleted_at": null,
@@ -224,17 +230,6 @@ Les personnes à prévenir : un principal tout de suite, un secondaire dans son 
 application prévient les siennes. `support: true` : le compte passerelle d'une application cliente, qui tient lieu du
 Support ; le maître le remplace par ses destinataires par défaut (`recipients.support_defaults`) et ne le garde pas.
 Dans un état complet, la liste du maître remplace celle du client ; un client d'avant les destinataires l'ignore.
-
-### État d'un forfait
-
-```json
-{
-  "allowance_ulid": "01k…", "label": "Desapp — Contrat 2026", "contract": "Contrat 2026",
-  "period": "monthly|quarterly", "period_key": "2026-10", "from": "2026-10-01", "to": "2026-10-31",
-  "allocated_minutes": 840, "consumed_minutes": 600, "remaining_minutes": 240, "overage_minutes": 0,
-  "percent": 71.4, "by_month": { "2026-10": 600 }, "instances": [ "01K…" ]
-}
-```
 
 ## Routes du maître (appelées par un client)
 
@@ -338,7 +333,7 @@ refusé (403). `{ref}` : le numéro (`DES-0042`, `T-0007`) ou l'ulid du ticket o
 |---|---|
 | `GET agent/tickets?type=all|tickets|tasks&state=&app=&project=&search=&mine=1&all=1&limit=` | la liste des tickets et des tâches (ouverts par défaut) |
 | `GET agent/tickets/{ref}` | un ticket, sa description et sa chronologie en texte |
-| `POST agent/tickets/{ref}/time` `{ minutes, worked_on?, summary?, entry_ulid?, billable?, internal? }` | une saisie de temps : sur le message que `summary` écrit (une note avec `internal`), sur un message ou une note existants (`entry_ulid`, pas avec `summary`), ou sur la fiche entière ; réponse : la saisie, `entry`, `snapshot` |
+| `POST agent/tickets/{ref}/time` `{ minutes, worked_on?, summary?, entry_ulid?, internal? }` | une saisie de temps (un `billable`, d'une application d'avant l'option de la fiche, est ignoré) : sur le message que `summary` écrit (une note avec `internal`), sur un message ou une note existants (`entry_ulid`, pas avec `summary`), ou sur la fiche entière ; réponse : la saisie, `entry`, `snapshot` |
 | `POST agent/tickets/{ref}/entries` `{ body, note? }` | un message, ou une note sur le ticket entier |
 | `POST agent/tickets/{ref}/entries` `{ type, body, parent_ulid?, files?, private?, reminder? }` | un message ou une note d'agent (`reminder` : un message de relance, `meta.reminder`) ; la réponse donne aussi l'état à recopier (`snapshot`) |
 | `PATCH agent/tickets/{ref}/entries/{ulid}` `{ body?, files?, remove_files?, private?, archived?, delete? }` | l'agent modifie son message ou sa note (la garde pour lui ou la montre : `private`), archive une note (`archived`), supprime la sienne (`delete`) ; réponse : `snapshot` |
@@ -411,13 +406,3 @@ Réponse : `{ "files_count": 2 }`.
 Relie l'utilisateur d'ici qui a cet e-mail (404 s'il n'existe pas) : sur un ticket ou une tâche du centre de service,
 il agit pour le centre de service, avec ce jeton. `agents/unlink` `{ email }` retire le lien. Les agents ne figurent
 pas dans `GET users`.
-
-### `POST allowances` — l'état des forfaits
-
-```json
-{ "data": [ "…états de forfait (période en cours)" ] }
-```
-
-Remplace l'état précédent ; un forfait qui ne couvre pas cette application est ignoré. Réponse :
-`{ "count": 1 }`. Envoyé par la file après chaque saisie de temps qui touche un forfait, et quand un forfait est
-créé ou modifié.

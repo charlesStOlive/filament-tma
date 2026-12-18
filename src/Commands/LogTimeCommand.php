@@ -28,7 +28,6 @@ class LogTimeCommand extends Command
             {--date= : Jour de l’intervention (AAAA-MM-JJ, aujourd’hui par défaut)}
             {--summary= : Tâche projet : ce qui a été fait (écrit en message dans la chronologie)}
             {--summary-file= : Fichier du résumé (- pour l’entrée standard)}
-            {--non-billable : Temps non facturable}
             {--internal : Tâche projet : le résumé devient une note plutôt qu’un message}
             {--entry= : Ulid d’un message ou d’une note de la fiche sur lequel porte le temps (au lieu d’un résumé)}
             '.$this->backendOptions();
@@ -49,7 +48,7 @@ class LogTimeCommand extends Command
         $summary = $this->summary();
 
         return $this->runWithBackend(
-            fn ($backend) => $backend->logTime((string) $this->argument('ref'), $minutes, $this->option('date'), $summary, ! $this->option('non-billable'), (bool) $this->option('internal'), $this->option('entry')),
+            fn ($backend) => $backend->logTime((string) $this->argument('ref'), $minutes, $this->option('date'), $summary, (bool) $this->option('internal'), $this->option('entry')),
             function (array $result): void {
                 $this->components->info(__('filament-tma::commands.log_time.done', [
                     'ticket' => $result['ticket'],

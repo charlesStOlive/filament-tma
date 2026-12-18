@@ -33,7 +33,6 @@ dernière erreur sur la fiche). **Renvoyer à l'application** (menu de la fiche)
 | les changements d'état | les brouillons du Support |
 | les messages, réponses, notes et leurs fichiers (modifiés, archivés, supprimés compris) | |
 | les totaux de temps (global et par mois) | |
-| l'état des forfaits | |
 
 ## Les utilisateurs
 

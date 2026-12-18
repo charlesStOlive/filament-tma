@@ -1,10 +1,6 @@
 <?php
 
 return [
-    'allowance_period' => [
-        'monthly' => 'Monthly',
-        'quarterly' => 'Quarterly',
-    ],
     'notice_event' => [
         'ticket_waiting' => 'A ticket is waiting for you',
         'new_note' => 'New note',

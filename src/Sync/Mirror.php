@@ -95,6 +95,7 @@ final class Mirror
                 'task_id' => filled($payload['task_ulid']) ? ProjectTask::query()->where('ulid', $payload['task_ulid'])->value('id') : null,
             ] : []),
             ...self::ticketProject($ticket, $payload),
+            ...self::nonBillable($payload),
             'requester_actor_id' => self::actor($payload['requester'])?->getKey(),
             'assignee_actor_id' => self::actor($payload['assignee'] ?? null)?->getKey(),
             'created_by_actor_id' => self::actor($payload['created_by'] ?? $payload['requester'])?->getKey(),
@@ -139,6 +140,18 @@ final class Mirror
     }
 
     /**
+     * L'option « Non facturable » : le Support la pose, le client la reçoit ; le maître ne la prend jamais d'un client.
+     * Un maître d'avant l'option ne l'envoie pas : rien ne change. Elle ne prévient personne (`taskFacts()`).
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{non_billable?: bool}
+     */
+    private static function nonBillable(array $payload): array
+    {
+        return Tma::isMaster() || ! array_key_exists('non_billable', $payload) ? [] : ['non_billable' => (bool) $payload['non_billable']];
+    }
+
+    /**
      * Une tâche projet, reçue du maître (le seul à en créer). Une version plus ancienne ne remplace pas les champs.
      *
      * @param  array<string, mixed>  $payload
@@ -158,6 +171,7 @@ final class Mirror
             ...Arr::only($payload, ['number', 'target_instance_uid', 'title', 'description', 'state', 'starts_on', 'due_on']),
             'project_id' => self::project($payload['project'] ?? null, (string) $payload['target_instance_uid'])?->getKey(),
             ...self::dates($payload, ['published_at', 'done_at', 'cancelled_at', 'last_activity_at', 'deleted_at']),
+            ...self::nonBillable($payload),
             'assignee_actor_id' => self::actor($payload['assignee'] ?? null)?->getKey(),
             'created_by_actor_id' => self::actor($payload['created_by'] ?? null)?->getKey(),
             'sync_version' => (int) ($payload['version'] ?? 0),

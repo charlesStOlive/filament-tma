@@ -6,7 +6,6 @@ use CharlesStOlive\FilamentTma\Events\CleanupFinished;
 use CharlesStOlive\FilamentTma\Models\Entry;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\Ticket;
-use CharlesStOlive\FilamentTma\Support\Auditor;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
@@ -22,7 +21,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * - les fichiers envoyés par un formulaire mais jamais rattachés (`tma-uploads`, après quelques heures).
  *
  * Rien de ce qui touche une saisie de temps rattachée à une facture n'est supprimé. `--dry-run` compte sans
- * supprimer. Chaque passage est journalisé et audité.
+ * supprimer. Chaque passage est journalisé.
  */
 class CleanupCommand extends Command
 {
@@ -87,10 +86,6 @@ class CleanupCommand extends Command
         $this->components->info($dry ? __('filament-tma::commands.cleanup.dry_run') : __('filament-tma::commands.cleanup.done'));
 
         Log::info('filament-tma : nettoyage'.($dry ? ' (simulation)' : ''), $this->report);
-
-        if (! $dry) {
-            Auditor::record('cleanup.done', null, null, $this->report);
-        }
 
         event(new CleanupFinished($this->report, $dry));
 

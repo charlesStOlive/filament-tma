@@ -31,6 +31,5 @@ return [
         'link_agent' => 'Relier l’agent :email',
         'unlink_agent' => 'Délier l’agent :email',
         'push_files' => 'Envoi des fichiers',
-        'push_allowances' => 'Envoi des forfaits',
     ],
 ];

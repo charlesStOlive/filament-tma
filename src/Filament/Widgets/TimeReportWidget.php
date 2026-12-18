@@ -12,6 +12,7 @@ use CharlesStOlive\FilamentTma\Models\TimeEntry;
 use CharlesStOlive\FilamentTma\Support\CopyableTable;
 use CharlesStOlive\FilamentTma\Support\Dates;
 use CharlesStOlive\FilamentTma\Support\Duration;
+use CharlesStOlive\FilamentTma\Support\NonBillable;
 use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
@@ -47,6 +48,9 @@ use Illuminate\Support\Str;
  * tâche ou un mois sous une ligne en `Duration::AUTO` (jours, heures ou minutes selon sa durée). Le bouton « Copier »
  * met le tableau montré dans le presse-papiers, en HTML ou en Markdown (`Support\CopyableTable`), le détail de chaque
  * ligne compris.
+ *
+ * Un ticket ou une tâche qui a l'option « Non facturable » le dit, partout où il est nommé ; chaque somme dit sa part non
+ * facturable (« dont 2 h non facturable »). L'état n'y est pour rien.
  *
  * Tous les temps, quels que soient les destinataires : le widget ne s'affiche qu'avec le droit
  * `tma.task.time-report`. Les temps viennent des saisies dans le maître, des totaux reçus chez le client
@@ -139,6 +143,7 @@ class TimeReportWidget extends TableWidget
                 TextColumn::make('minutes')
                     ->label(fn (): string => $this->minutesLabel())
                     ->formatStateUsing(fn (int $state): string => Duration::format($state, self::SUM_UNIT))
+                    ->description(fn (array $record): ?HtmlString => ($share = NonBillable::share(static::nonBillable($this->itemsIn($record)), $record['minutes'], self::SUM_UNIT)) === null ? null : new HtmlString(NonBillable::mark($share)))
                     ->weight(FontWeight::SemiBold)
                     ->alignEnd(),
                 TextColumn::make('total')->label(fn (): string => $this->totalLabel())
@@ -234,10 +239,32 @@ class TimeReportWidget extends TableWidget
         return $this->byProject() ? __('filament-tma::widgets.time_report.estimate') : __('filament-tma::widgets.time_report.cumulative');
     }
 
-    /** La phrase sous le titre : « Octobre 2026 : 1,75 j au total. », ou le total des derniers projets. */
+    /** Les tickets et les tâches d'une ligne du tableau, tous mois confondus. */
+    protected function itemsIn(array $record): array
+    {
+        return $this->byProject()
+            ? [...($record['tma']['items'] ?? []), ...collect($record['months'])->flatMap(fn (array $spent): array => $spent['items'])->values()->all()]
+            : $record['items'];
+    }
+
+    /**
+     * Le temps de ceux de ces tickets et de ces tâches qui ont l'option « Non facturable ».
+     *
+     * @param  array<int, array{number: string, title: string, minutes: int, non_billable: bool}>  $items
+     */
+    protected static function nonBillable(array $items): int
+    {
+        return (int) collect($items)->where('non_billable', true)->sum('minutes');
+    }
+
+    /**
+     * La phrase sous le titre : « Octobre 2026 : 1,75 j (dont 0,5 j non facturable) au total. », ou le total des derniers
+     * projets.
+     */
     protected function caption(): string
     {
-        $total = Duration::format((int) collect($this->records())->sum('minutes'), self::SUM_UNIT);
+        $records = collect($this->records());
+        $total = NonBillable::sum((int) $records->sum('minutes'), static::nonBillable($records->flatMap(fn (array $record): array => $this->itemsIn($record))->values()->all()), self::SUM_UNIT);
 
         return $this->byProject()
             ? __('filament-tma::widgets.time_report.projects_total', ['total' => $total])
@@ -276,7 +303,7 @@ class TimeReportWidget extends TableWidget
 
         foreach ($this->records() as $row) {
             $title = $row['title'].(($row['note'] ?? null) !== null ? ' ('.$row['note'].')' : '');
-            $table->row([$title.($row['context'] !== null ? ' · '.$row['context'] : ''), Duration::format($row['minutes'], self::SUM_UNIT), $this->cumulative($row)], strong: true);
+            $table->row([$title.($row['context'] !== null ? ' · '.$row['context'] : ''), NonBillable::sum($row['minutes'], static::nonBillable($this->itemsIn($row)), self::SUM_UNIT), $this->cumulative($row)], strong: true);
 
             if ($this->byProject()) {
                 $lines = [
@@ -285,19 +312,25 @@ class TimeReportWidget extends TableWidget
                 ];
 
                 foreach ($lines as $label => $spent) {
-                    $items = collect($spent['items'])->map(fn (array $item): string => $item['number'].' '.$item['title'])->implode(', ');
-                    $table->row([$label.' ('.$items.')', Duration::format($spent['minutes'], self::ITEM_UNIT), null], indent: true);
+                    $items = collect($spent['items'])->map(fn (array $item): string => static::fullName($item))->implode(', ');
+                    $table->row([$label.' ('.$items.')', NonBillable::sum($spent['minutes'], static::nonBillable($spent['items']), self::ITEM_UNIT), null], indent: true);
                 }
 
                 continue;
             }
 
             foreach ($row['items'] as $item) {
-                $table->row([$item['number'].' '.$item['title'], Duration::format($item['minutes'], self::ITEM_UNIT), null], indent: true);
+                $table->row([static::fullName($item), Duration::format($item['minutes'], self::ITEM_UNIT), null], indent: true);
             }
         }
 
         return $table;
+    }
+
+    /** « DES-0012 Export des dons », « DES-0012 Export des dons – non facturable ». */
+    protected static function fullName(array $item): string
+    {
+        return $item['number'].' '.$item['title'].($item['non_billable'] ? ' – '.__('filament-tma::common.not_billable_inline') : '');
     }
 
     /**
@@ -329,7 +362,7 @@ class TimeReportWidget extends TableWidget
     /**
      * Les lignes du mois (`grouped()`).
      *
-     * @return array<string, array{title: string, note: ?string, context: ?string, minutes: int, items: array<int, array{number: string, title: string, minutes: int}>, total: ?int, estimate: ?string, over: bool, url: ?string}>
+     * @return array<string, array{title: string, note: ?string, context: ?string, minutes: int, items: array<int, array{number: string, title: string, minutes: int, non_billable: bool}>, total: ?int, estimate: ?string, over: bool, url: ?string}>
      */
     public function rows(): array
     {
@@ -342,7 +375,7 @@ class TimeReportWidget extends TableWidget
      * compris (la fourchette se compare à lui) et, sous lui, ses tickets (`tma`, sans mois) puis ses mois de tâches
      * (`monthsOf()`).
      *
-     * @return array<string, array{title: string, context: ?string, minutes: int, tma: array{minutes: int, items: array<int, array{number: string, title: string, minutes: int}>}|null, months: array<string, array{minutes: int, items: array<int, array{number: string, title: string, minutes: int}>}>, estimate: ?string, over: bool, url: ?string}>
+     * @return array<string, array{title: string, context: ?string, minutes: int, tma: array{minutes: int, items: array<int, array{number: string, title: string, minutes: int, non_billable: bool}>}|null, months: array<string, array{minutes: int, items: array<int, array{number: string, title: string, minutes: int, non_billable: bool}>}>, estimate: ?string, over: bool, url: ?string}>
      */
     public function projectRows(): array
     {
@@ -369,7 +402,7 @@ class TimeReportWidget extends TableWidget
      *
      * @param  Collection<int, array{subject: Ticket, minutes: int}>  $tickets
      * @param  Collection<int, array{subject: ProjectTask, minutes: int}>  $tasks
-     * @return array<string, array{title: string, note: ?string, context: ?string, minutes: int, items: array<int, array{number: string, title: string, minutes: int}>, total: ?int, estimate: ?string, over: bool, url: ?string}>
+     * @return array<string, array{title: string, note: ?string, context: ?string, minutes: int, items: array<int, array{number: string, title: string, minutes: int, non_billable: bool}>, total: ?int, estimate: ?string, over: bool, url: ?string}>
      */
     protected function grouped(Collection $tickets, Collection $tasks): array
     {
@@ -479,7 +512,7 @@ class TimeReportWidget extends TableWidget
      * Les mois d'une ligne de `BY_PROJECT`, du plus ancien au plus récent : leur temps et leurs tâches.
      *
      * @param  Collection<int, array{subject: ProjectTask, by_month: array<string, int>}>  $spent
-     * @return array<string, array{minutes: int, items: array<int, array{number: string, title: string, minutes: int}>}>
+     * @return array<string, array{minutes: int, items: array<int, array{number: string, title: string, minutes: int, non_billable: bool}>}>
      */
     protected function monthsOf(Collection $spent): array
     {
@@ -498,7 +531,7 @@ class TimeReportWidget extends TableWidget
      * sans ticket.
      *
      * @param  Collection<int, array{subject: Ticket, by_month: array<string, int>}>  $spent
-     * @return array{minutes: int, items: array<int, array{number: string, title: string, minutes: int}>}|null
+     * @return array{minutes: int, items: array<int, array{number: string, title: string, minutes: int, non_billable: bool}>}|null
      */
     protected function tmaOf(Collection $spent): ?array
     {
@@ -542,12 +575,17 @@ class TimeReportWidget extends TableWidget
 
     /**
      * @param  Collection<int, array{subject: Trackable, minutes: int}>  $spent
-     * @return array<int, array{number: string, title: string, minutes: int}>
+     * @return array<int, array{number: string, title: string, minutes: int, non_billable: bool}>
      */
     protected function itemsOf(Collection $spent): array
     {
         return $spent->sortByDesc('minutes')
-            ->map(fn (array $item): array => ['number' => $item['subject']->number, 'title' => $item['subject']->title, 'minutes' => $item['minutes']])
+            ->map(fn (array $item): array => [
+                'number' => $item['subject']->number,
+                'title' => $item['subject']->title,
+                'minutes' => $item['minutes'],
+                'non_billable' => $item['subject']->isNonBillable(),
+            ])
             ->values()->all();
     }
 
@@ -561,7 +599,8 @@ class TimeReportWidget extends TableWidget
             return $this->months($record);
         }
 
-        $lines = collect($record['items'])->map(fn (array $item): string => e($item['number'].' '.Str::limit($item['title'], 40)).' · <strong>'.e(Duration::format($item['minutes'], self::ITEM_UNIT)).'</strong>');
+        $lines = collect($record['items'])->map(fn (array $item): string => e($item['number'].' '.Str::limit($item['title'], 40)).' · <strong>'.e(Duration::format($item['minutes'], self::ITEM_UNIT)).'</strong>'
+            .($item['non_billable'] ? ' · '.NonBillable::mark(__('filament-tma::common.not_billable_inline')) : ''));
 
         return new HtmlString($this->expandable($lines, '<br>'));
     }
@@ -569,8 +608,8 @@ class TimeReportWidget extends TableWidget
     /**
      * Sous une ligne de `BY_PROJECT` : ses tickets de TMA d'abord, tous mois confondus, « TMA (DES-0012 Export,
      * DES-0015 Relance) · 3 h » ; puis une ligne par mois, du plus ancien au plus récent : « Octobre 2026 (T-0001
-     * Maquettes, T-0002 Export) · 5 h ». Le début du titre seulement (en entier au survol, avec son temps), « et N
-     * autres » au-delà de `ITEMS` (un clic montre les autres, `expandable()`). Au-delà de `MONTHS` mois, les plus
+     * Maquettes, T-0002 Export) · 5 h, dont 2 h non facturable ». Le début du titre seulement (en entier au survol, avec
+     * son temps), suivi de « non facturable » pour qui a l'option ; « et N autres » au-delà de `ITEMS` (un clic montre les autres, `expandable()`). Au-delà de `MONTHS` mois, les plus
      * anciens sont réunis sous les tickets : « 3 mois plus tôt · 2 j ».
      */
     protected function months(array $record): HtmlString
@@ -582,7 +621,7 @@ class TimeReportWidget extends TableWidget
 
         if ($earlier->isNotEmpty()) {
             $lines->prepend(e(trans_choice('filament-tma::widgets.time_report.earlier_months', $earlier->count(), ['n' => $earlier->count()]))
-                .' · <strong>'.e(Duration::format((int) $earlier->sum('minutes'), self::ITEM_UNIT)).'</strong>');
+                .' · '.$this->time((int) $earlier->sum('minutes'), $earlier->flatMap(fn (array $spent): array => $spent['items'])->values()->all()));
         }
 
         if (($record['tma'] ?? null) !== null) {
@@ -595,14 +634,23 @@ class TimeReportWidget extends TableWidget
     /**
      * Une ligne sous un projet : « Octobre 2026 (T-0001 Maquettes, T-0002 Export) · 5 h », ou « TMA (…) · 3 h ».
      *
-     * @param  array{minutes: int, items: array<int, array{number: string, title: string, minutes: int}>}  $spent
+     * @param  array{minutes: int, items: array<int, array{number: string, title: string, minutes: int, non_billable: bool}>}  $spent
      */
     protected function line(string $label, array $spent): string
     {
         $names = collect($spent['items'])
-            ->map(fn (array $item): string => '<span title="'.e($item['number'].' '.$item['title'].' · '.Duration::format($item['minutes'], self::ITEM_UNIT)).'">'.e($item['number'].' '.Str::limit($item['title'], self::TITLE_START, '…')).'</span>');
+            ->map(fn (array $item): string => '<span title="'.e($item['number'].' '.$item['title'].' · '.Duration::format($item['minutes'], self::ITEM_UNIT)).'">'.e($item['number'].' '.Str::limit($item['title'], self::TITLE_START, '…')).'</span>'
+                .($item['non_billable'] ? ' '.NonBillable::mark(__('filament-tma::common.not_billable_inline')) : ''));
 
-        return e($label).' ('.$this->expandable($names, ', ').') · <strong>'.e(Duration::format($spent['minutes'], self::ITEM_UNIT)).'</strong>';
+        return e($label).' ('.$this->expandable($names, ', ').') · '.$this->time($spent['minutes'], $spent['items']);
+    }
+
+    /** Le temps d'une ligne sous un projet, en gras, et sa part non facturable : « 5 h, dont 2 h non facturable ». */
+    protected function time(int $minutes, array $items): string
+    {
+        $share = NonBillable::share(static::nonBillable($items), $minutes, self::ITEM_UNIT);
+
+        return '<strong>'.e(Duration::format($minutes, self::ITEM_UNIT)).'</strong>'.($share !== null ? ', '.NonBillable::mark($share) : '');
     }
 
     /**

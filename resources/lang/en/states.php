@@ -12,7 +12,7 @@ return [
         ],
         'done' => [
             'label' => 'Completed',
-            'description' => 'Finished: it can be fully billed.',
+            'description' => 'The work is finished.',
         ],
         'in_progress' => [
             'description' => 'Made available to the client and synchronised.',
@@ -47,7 +47,7 @@ return [
         ],
         'closed' => [
             'label' => 'Closed',
-            'description' => 'Finished. This is the state that opens full billing.',
+            'description' => 'Finished: it cannot be reopened.',
         ],
     ],
 ];

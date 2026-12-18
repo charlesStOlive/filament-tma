@@ -47,6 +47,7 @@ use Spatie\ModelStates\HasStates;
  * @property Priority $priority
  * @property TicketOpening $opening comment il s'est ouvert : demande du client, ou écrit par le Support
  * @property int|null $project_id le projet où il est rangé (`project()`)
+ * @property bool $non_billable l'option « Non facturable » : tout le temps du ticket, quel que soit son état
  * @property TicketState $state
  * @property SyncStatus $sync_status
  */
@@ -66,6 +67,7 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
     protected $attributes = [
         'priority' => 'normal',
         'opening' => 'request',
+        'non_billable' => false,
         'sync_status' => 'local',
     ];
 
@@ -75,6 +77,7 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
             'state' => TicketState::class,
             'priority' => Priority::class,
             'opening' => TicketOpening::class,
+            'non_billable' => 'boolean',
             'sync_status' => SyncStatus::class,
             'publish_at' => 'datetime',
             'submitted_at' => 'datetime',
@@ -167,7 +170,7 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
 
     /**
      * Le projet du ticket : créé dans le projet ou depuis l'une de ses tâches, ou associé ensuite par le Support. Il
-     * reste un ticket de TMA : son temps compte dans la TMA (le forfait), et le projet ne fait que le citer.
+     * reste un ticket de TMA : son temps compte dans la TMA, et le projet ne fait que le citer.
      */
     public function project(): BelongsTo
     {

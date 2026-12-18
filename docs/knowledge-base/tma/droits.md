@@ -49,9 +49,6 @@ du Support (`handle`, `note`, `remind`, `time`…) et, pour les administrateurs,
 | Permission | Écran |
 | --- | --- |
 | `tma.instance.*` | Applications clientes (Support) |
-| `tma.allowance.*`, `tma.allowance.reset` | Forfaits, et réinitialiser leurs seuils (Support) |
-| `tma.audit.viewany` | Journal d'audit |
-| `widgets.allowanceoverview.viewany` | la consommation du forfait, dans l'application cliente |
 
 ## Les droits ne font pas tout
 

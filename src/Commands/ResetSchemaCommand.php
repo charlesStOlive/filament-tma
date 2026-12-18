@@ -17,8 +17,8 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 /**
  * Remet le schéma du module à plat (addendum §3 bis), dans une installation qui a passé les anciennes migrations :
  * supprime les tables `tma_*` et leurs lignes dans `migrations`, passe les migrations du module (publiées dans
- * l'application), puis remet les liaisons entre applications — applications clientes, membres du Support reliés,
- * forfaits —, sauf avec `--all`. Tickets, tâches, messages, notes, temps et leurs fichiers sont perdus.
+ * l'application), puis remet les liaisons entre applications — applications clientes, membres du Support reliés —,
+ * sauf avec `--all`. Tickets, tâches, messages, notes, temps et leurs fichiers sont perdus.
  *
  * Avant : retirer de l'application les anciennes migrations du module et publier les nouvelles
  * (`vendor:publish --tag=filament-tma-migrations`). La commande le vérifie avant de toucher à quoi que ce soit.
@@ -26,7 +26,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 class ResetSchemaCommand extends Command
 {
     protected $signature = 'tma:reset-schema
-        {--all : Ne rien garder, pas même les liaisons entre applications et les forfaits}
+        {--all : Ne rien garder, pas même les liaisons entre applications}
         {--force : Sans confirmation (et en production)}';
 
     protected $description = 'Supprime les tables du module et les recrée avec ses migrations (tickets, tâches, messages et temps sont perdus).';
@@ -41,6 +41,10 @@ class ResetSchemaCommand extends Command
         'move_tma_notification_preferences_to_user_options',
         'add_estimate_and_members_to_tma_projects',
         'add_opening_to_tma_tickets_table',
+        'add_project_to_tma_tickets_table',
+        'add_panel_url_to_tma_instances_table',
+        'drop_tma_allowances_and_audits_tables',
+        'add_non_billable_to_tma_tickets_and_tasks',
     ];
 
     /** Les migrations d'avant la remise à plat du 16/10/2026. */
@@ -66,7 +70,7 @@ class ResetSchemaCommand extends Command
     ];
 
     /** Les liaisons entre applications, gardées par défaut (dans cet ordre, pour leurs clés étrangères). */
-    private const KEPT = ['tma_instances', 'tma_agent_links', 'tma_agents', 'tma_allowances'];
+    private const KEPT = ['tma_instances', 'tma_agent_links', 'tma_agents'];
 
     public function handle(): int
     {

@@ -23,8 +23,6 @@ notes. Voir [Qui doit agir ?](#modal-tma.comprendre.la-main)
 **Forçage** — Une action hors du tour, avec son propre droit : « Forcer la clôture », « Forcer le retour ». Voir
 [Les forçages](#modal-tma.tickets.forcages).
 
-**Forfait** — Un volume de maintenance alloué à un client pour une période. Voir [Les forfaits](#modal-tma.forfaits).
-
 **Intervenant** — Celui qui a fait une intervention précise : une saisie de temps, par exemple.
 
 **Membre du Support** — Une personne du Support (`tma.ticket.handle`) ; reliée à un client, elle travaille aussi depuis
@@ -48,8 +46,6 @@ résolu »… Sur un ticket, un message va toujours avec un passage.
 
 **Contact au Support** — Le membre du Support qui suit une demande, choisi par le demandeur en la transmettant (d'office
 s'il n'y en a qu'un).
-
-**Seuil** — Un pourcentage du forfait (80, 90, 100, 110 %) dont le franchissement est signalé.
 
 **Support** — L'équipe qui fait la maintenance, et son application (Filbreeze), dite **maître** : elle fait autorité
 sur les tickets qu'on lui transmet et sur les tâches projet.

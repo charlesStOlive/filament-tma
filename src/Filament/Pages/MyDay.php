@@ -15,6 +15,7 @@ use CharlesStOlive\FilamentTma\Support\Dates;
 use CharlesStOlive\FilamentTma\Support\DaySheet;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Help;
+use CharlesStOlive\FilamentTma\Support\NonBillable;
 use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\TicketUrl;
 use CharlesStOlive\FilamentTma\Support\Tma;
@@ -36,6 +37,7 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Session;
 use Livewire\Attributes\Url;
@@ -47,7 +49,8 @@ use UnitEnum;
  * ceux clos ou terminés ce jour-là, et ceux où l'on a saisi du temps ce jour-là (`Support\DaySheet`). Chaque ligne dit
  * son temps du jour (le sien), son temps total (de tous), et a deux boutons : **Temps**, la fenêtre de saisie de la
  * fiche (`TimeEntryForm`, au jour montré), et l'œil barré, qui masque la ligne le temps de la session (`$hiddenRows`).
- * Une ligne masquée revient les jours où l'on y a saisi du temps. En bas : le temps du jour et celui du mois.
+ * Une ligne masquée revient les jours où l'on y a saisi du temps. Une fiche qui a l'option « Non facturable » le dit
+ * sous son titre. En bas : le temps du jour et celui du mois, et leur part non facturable.
  *
  * Le filtre « Application » (les applications clientes, c'est-à-dire les connexions, avec le client de chacune) se
  * garde dans la session, comme le reste.
@@ -171,7 +174,7 @@ class MyDay extends Page implements HasTable
             ->columns([
                 TextColumn::make('title')->label(__('filament-tma::day.columns.item'))
                     ->description(fn (array $record): string => $record['number'].' · '.$record['context'], position: 'above')
-                    ->description(fn (array $record): ?string => $record['hidden'] ? __('filament-tma::day.hidden_row') : null)
+                    ->description(fn (array $record): ?HtmlString => $this->notes($record))
                     ->weight(FontWeight::Medium)
                     ->limit(90)
                     ->wrap(),
@@ -262,7 +265,7 @@ class MyDay extends Page implements HasTable
                     ->modalHeading(fn (array $record): string => __('filament-tma::day.log_heading', ['item' => $record['number'].' '.Str::limit($record['title'], 50)]))
                     ->modalDescription(fn (array $record): string => $record['context'])
                     ->modalSubmitActionLabel(__('filament-tma::common.log_time'))
-                    ->fillForm(fn (): array => ['worked_on' => $this->day()->toDateString(), 'billable' => true])
+                    ->fillForm(fn (): array => ['worked_on' => $this->day()->toDateString()])
                     ->schema(fn (array $record): array => TimeEntryForm::components(fn (): Trackable => $this->subject($record)))
                     ->action(function (array $record, array $data, Action $action): void {
                         $time = TimeEntryForm::save($this->subject($record), $data);
@@ -299,14 +302,15 @@ class MyDay extends Page implements HasTable
     }
 
     /**
-     * Les sommes du bas : le temps du jour (en heures) et celui du mois (dans l'unité des sommes).
+     * Les sommes du bas : le temps du jour (en heures) et celui du mois (dans l'unité des sommes), avec leur part non
+     * facturable : « 5 h (dont 1 h non facturable) ».
      *
      * @return array{day: string, month: string, month_label: string, line: string}
      */
     public function totals(): array
     {
-        $day = Duration::format($this->sheet()->dayMinutes(), Duration::HOURS);
-        $month = Duration::format($this->sheet()->monthMinutes());
+        $day = NonBillable::sum($this->sheet()->dayMinutes(), $this->sheet()->dayMinutes(nonBillable: true), Duration::HOURS);
+        $month = NonBillable::sum($this->sheet()->monthMinutes(), $this->sheet()->monthMinutes(nonBillable: true));
         $monthLabel = Str::ucfirst($this->day()->locale(app()->getLocale())->isoFormat('MMMM YYYY'));
 
         return [
@@ -315,6 +319,17 @@ class MyDay extends Page implements HasTable
             'month_label' => $monthLabel,
             'line' => __('filament-tma::day.totals_line', ['day' => $day, 'month_label' => $monthLabel, 'month' => $month]),
         ];
+    }
+
+    /** Sous le titre d'une ligne : « Non facturable », « Masquée pour la session ». */
+    protected function notes(array $record): ?HtmlString
+    {
+        $notes = array_filter([
+            $record['non_billable'] ? NonBillable::mark(__('filament-tma::common.not_billable')) : null,
+            $record['hidden'] ? e(__('filament-tma::day.hidden_row')) : null,
+        ]);
+
+        return $notes === [] ? null : new HtmlString(implode(' · ', $notes));
     }
 
     /** Les lignes montrées : sans les masquées, sauf si on les montre ou qu'on y a saisi du temps ce jour-là. */
@@ -388,6 +403,7 @@ class MyDay extends Page implements HasTable
                     'waiting' => $subject instanceof Ticket ? $subject->waitingOnFor($user) : null,
                     'day_minutes' => $item['day'],
                     'total_minutes' => $item['total'],
+                    'non_billable' => $subject->isNonBillable(),
                     'hidden' => in_array($key, $this->hiddenRows, true),
                     'can_log' => $timeLog->canLog($subject, $context),
                     'url' => $this->url($subject),

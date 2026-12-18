@@ -6,7 +6,7 @@ use InvalidArgumentException;
 
 /**
  * Les durées : stockées en minutes, saisies en minutes, heures ou jours (CDC §10.1). Une somme (un projet, la TMA, un
- * forfait, un mois) s'affiche dans l'unité de `filament-tma.time.display_unit` : jours (« 2,55 j », d'office), heures
+ * mois) s'affiche dans l'unité de `filament-tma.time.display_unit` : jours (« 2,55 j », d'office), heures
  * (« 17,5 h ») ou minutes (« 1 050 min »). Le temps d'un ticket, d'une tâche ou d'une saisie s'affiche en `AUTO`.
  * Une journée vaut `filament-tma.time.day_minutes` (420 : 7 h).
  */

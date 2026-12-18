@@ -176,12 +176,11 @@ final class MasterClient
      *
      * @return array<string, mixed> l'état du ticket ou de la tâche à recopier (ses totaux de temps, le message)
      */
-    public function agentTime(Agent $agent, Trackable $subject, int $minutes, ?string $workedOn, bool $billable, ?string $message = null, ?string $entryUlid = null): array
+    public function agentTime(Agent $agent, Trackable $subject, int $minutes, ?string $workedOn, ?string $message = null, ?string $entryUlid = null): array
     {
         return Http::call(__('filament-tma::common.support'), fn () => $this->agentHttp($agent)->post($this->url("agent/tickets/{$subject->ulid}/time"), array_filter([
             'minutes' => $minutes,
             'worked_on' => $workedOn,
-            'billable' => $billable,
             'summary' => $message,
             'entry_ulid' => $entryUlid,
         ], fn (mixed $value): bool => $value !== null)))->json('data.snapshot');
@@ -190,7 +189,7 @@ final class MasterClient
     /**
      * Les saisies de temps d'une fiche, lues dans le maître pour un membre du Support (le client n'en a que les totaux).
      *
-     * @return array<int, array{ulid: string, actor: string|null, worked_on: string, minutes: int, billable: bool, invoiced: bool, entry_ulid: string|null}>
+     * @return array<int, array{ulid: string, actor: string|null, worked_on: string, minutes: int, invoiced: bool, entry_ulid: string|null}>
      */
     public function agentTimeEntries(Agent $agent, Trackable $subject): array
     {
@@ -199,7 +198,7 @@ final class MasterClient
     }
 
     /**
-     * Un membre du Support modifie (`minutes`, `worked_on`, `billable`, `entry_ulid`, `summary`) ou supprime (`delete`)
+     * Un membre du Support modifie (`minutes`, `worked_on`, `entry_ulid`, `summary`) ou supprime (`delete`)
      * une saisie de temps, dans le maître, en son nom.
      *
      * @param  array<string, mixed>  $data

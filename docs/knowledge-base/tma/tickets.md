@@ -34,7 +34,7 @@ répond pas, rien ne change et un message le dit : réessayez plus tard. Voir
 | En attente du demandeur | le demandeur | des précisions lui ont été demandées |
 | En pause | le Support | suspendu jusqu'à une date, puis repris tout seul |
 | Résolu | le demandeur | le travail est fait : il confirme, ou renvoie la demande |
-| Clos | — | terminé ; c'est l'état qui permet la facturation complète |
+| Clos | — | terminé : il ne se rouvre pas |
 | Annulé | — | retiré par son demandeur ou refusé par le Support, avec son motif |
 
 **Seule la partie dont c'est le tour agit**, et du côté du client, seulement le demandeur lui-même : aucun droit ne

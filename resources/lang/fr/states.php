@@ -12,7 +12,7 @@ return [
         ],
         'done' => [
             'label' => 'Terminée',
-            'description' => 'Achevée : elle peut être facturée entièrement.',
+            'description' => 'Le travail est achevé.',
         ],
         'in_progress' => [
             'description' => 'Mise à disposition du client et synchronisée.',
@@ -47,7 +47,7 @@ return [
         ],
         'closed' => [
             'label' => 'Clos',
-            'description' => 'Terminé. C’est l’état qui ouvre la facturation complète.',
+            'description' => 'Terminé : il ne se rouvre pas.',
         ],
     ],
 ];

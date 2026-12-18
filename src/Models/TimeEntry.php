@@ -14,8 +14,9 @@ use Illuminate\Support\Carbon;
 use LogicException;
 
 /**
- * Une saisie de temps (maître seulement) : qui, quel jour, combien de minutes, facturable ou non, et sur quel message
- * ou quelle note de la fiche (`entry_id`, sinon la fiche entière). Ce qui a été fait se lit dans ce message.
+ * Une saisie de temps (maître seulement) : qui, quel jour, combien de minutes, et sur quel message ou quelle note de la
+ * fiche (`entry_id`, sinon la fiche entière). Ce qui a été fait se lit dans ce message. Facturable ou non : c'est
+ * l'option de son ticket ou de sa tâche qui le dit (`Trackable::isNonBillable()`).
  *
  * Verrou de facturation (CDC §10.3) : une saisie rattachée à une facture ne se modifie ni ne se supprime, quel que
  * soit l'état de la facture. Il faut d'abord défaire le rattachement (lot 3). Le verrou est dans le modèle : il vaut
@@ -23,7 +24,6 @@ use LogicException;
  *
  * @property Carbon $worked_on
  * @property int $minutes
- * @property bool $billable
  */
 class TimeEntry extends Model
 {
@@ -39,7 +39,6 @@ class TimeEntry extends Model
         return [
             'worked_on' => 'date',
             'minutes' => 'integer',
-            'billable' => 'boolean',
             'origin' => Origin::class,
             'invoiced_at' => 'datetime',
         ];
@@ -73,7 +72,7 @@ class TimeEntry extends Model
             }
         });
 
-        // Quelle que soit l'origine (interface, commande, API), le changement se sait : audit, envoi des totaux.
+        // Quelle que soit l'origine (interface, commande, API), le changement se sait : envoi des totaux.
         static::created(fn (TimeEntry $entry) => event(new TimeEntryChanged($entry, 'created')));
         static::updated(fn (TimeEntry $entry) => event(new TimeEntryChanged($entry, 'updated')));
         static::deleted(fn (TimeEntry $entry) => event(new TimeEntryChanged($entry, 'deleted')));

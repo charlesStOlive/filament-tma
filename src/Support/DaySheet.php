@@ -75,16 +75,16 @@ final class DaySheet
         ]);
     }
 
-    /** Le temps de la personne ce jour-là, dans les applications retenues. */
-    public function dayMinutes(): int
+    /** Le temps de la personne ce jour-là, dans les applications retenues ; avec `$nonBillable`, le non facturable seul. */
+    public function dayMinutes(bool $nonBillable = false): int
     {
-        return (int) $this->inInstances($this->myTime())->where('worked_on', $this->day->toDateString())->sum('minutes');
+        return (int) $this->counted($nonBillable)->where('worked_on', $this->day->toDateString())->sum('minutes');
     }
 
-    /** Le temps de la personne dans le mois du jour, dans les applications retenues. */
-    public function monthMinutes(): int
+    /** Le temps de la personne dans le mois du jour, de même. */
+    public function monthMinutes(bool $nonBillable = false): int
     {
-        return (int) $this->inInstances($this->myTime())
+        return (int) $this->counted($nonBillable)
             ->whereBetween('worked_on', [$this->day->startOfMonth()->toDateString(), $this->day->endOfMonth()->toDateString()])
             ->sum('minutes');
     }
@@ -121,6 +121,14 @@ final class DaySheet
     private function myTime(): Builder
     {
         return TimeEntry::query()->whereIn('actor_id', $this->actorIds);
+    }
+
+    /** Les saisies comptées dans les sommes ; `$nonBillable` : celles d'une fiche qui a l'option (même supprimée). */
+    private function counted(bool $nonBillable): Builder
+    {
+        return $this->inInstances($this->myTime())
+            ->when($nonBillable, fn (Builder $q): Builder => $q->whereHasMorph('subject', [Ticket::class, ProjectTask::class],
+                fn (Builder $q): Builder => $q->withTrashed()->where('non_billable', true)));
     }
 
     /** Les saisies sur un ticket ou une tâche des applications retenues. */

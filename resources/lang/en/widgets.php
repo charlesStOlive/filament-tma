@@ -1,11 +1,6 @@
 <?php
 
 return [
-    'allowance' => [
-        'heading' => 'Allowance :label (:period)',
-        'exceeded' => 'Exceeded by :o',
-        'consumed' => ':percent % used · :r left',
-    ],
     'support' => [
         'my_projects' => 'My projects',
         'my_tickets' => 'My open tickets',

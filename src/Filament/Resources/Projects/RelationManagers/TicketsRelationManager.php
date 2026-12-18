@@ -25,8 +25,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Les tickets de TMA d'un projet, à côté de ses tâches (un onglet chacun) : créés dans le projet ou depuis l'une de ses
- * tâches, ou associés ensuite par le Support. Ils restent des tickets de la TMA : leur temps compte dans la TMA (le
- * forfait), pas dans celui du projet ; la liste en donne le total.
+ * tâches, ou associés ensuite par le Support. Ils restent des tickets de la TMA : leur temps compte dans la TMA, pas
+ * dans celui du projet ; la liste en donne le total.
  *
  * Le Support (le maître, avec le droit de modifier les projets) en associe d'autres de la même application ou en
  * retire ; « Nouveau ticket » en crée un dans le projet, des deux côtés, pour qui peut créer des tickets.

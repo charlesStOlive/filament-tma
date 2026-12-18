@@ -12,7 +12,7 @@ tâches et d'y reporter son travail, depuis le terminal de l'une ou l'autre appl
 ```bash
 php artisan tma:list [--type=tickets|tasks|all] [--state=in_progress] [--app=Desapp] [--project=] [--mine] [--json]
 php artisan tma:show DES-0042 [--json]
-php artisan tma:log DES-0042 --hours=2 [--date=2026-10-07] [--non-billable]   # sur le ticket entier
+php artisan tma:log DES-0042 --hours=2 [--date=2026-10-07]   # sur le ticket entier
 php artisan tma:log DES-0042 --minutes=30 --entry=01k…   # sur un message ou une note qui existe déjà
 php artisan tma:log T-0007 --days=0.5 --summary="…" [--internal]   # tâche : avec le message qui dit ce qui a été fait
 php artisan tma:comment DES-0042 --body="…" [--note] [--commit=704f0e3]
@@ -31,7 +31,7 @@ dessus (`--internal` : une note). Les notes sont lues de tous.
 - Chaque commande exige le **jeton personnel** d'un utilisateur : `--token`, ou `TMA_CLI_TOKEN` dans `.env`. Ce
   jeton ne doit jamais être versionné.
 - La commande a **exactement les droits** de cet utilisateur, et tout ce qu'elle fait est enregistré avec l'origine
-  « commande » (voir [L'audit](#modal-tma.audit-nettoyage)).
+  « commande ».
 
 ## Depuis une application cliente
 

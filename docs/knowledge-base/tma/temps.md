@@ -13,7 +13,7 @@ Partout (fiches, tableau de bord, courriels, bilans), il s'affiche dans une seul
 
 - le temps d'un **ticket**, d'une **tâche** ou d'une **saisie** s'adapte à sa durée : en **jours** dès une journée
   (« 1,5 j »), en **heures** en dessous (« 2,5 h »), en **minutes** jusqu'à 30 minutes (« 30 min ») ;
-- une **somme** (un projet, la TMA, un forfait, le total d'un mois) est en **jours** : « 2,55 j », « 0,5 j »
+- une **somme** (un projet, la TMA, le total d'un mois) est en **jours** : « 2,55 j », « 0,5 j »
   (`time.display_unit` la passe en heures, `hours`, ou en minutes, `minutes`).
 
 Une journée vaut 7 heures (réglable : `time.day_minutes`).
@@ -21,8 +21,9 @@ Une journée vaut 7 heures (réglable : `time.day_minutes`).
 ## Le bloc « Temps passé »
 
 Dans le volet de droite de la fiche, un seul bloc : les **totaux** en tête (« Cette tâche : 6,02 h · Tout le projet :
-1,71 j », « Ce ticket : 2 h »), puis, chez le Support, **une ligne par saisie** : qui, le jour (jour/mois), la durée, et
-les icônes **Modifier** et **Supprimer** ; dessous, en petit, le message ou la note sur lequel porte le temps.
+1,71 j », « Ce ticket : 2 h », « 2 h (non facturable) »), puis, chez le Support, **une ligne par saisie** : qui, le jour
+(jour/mois), la durée, et les icônes **Modifier** et **Supprimer** ; dessous, en petit, le message ou la note sur lequel
+porte le temps.
 
 - Chez le Support, il vient **en tête** du volet.
 - Pour qui n'a pas le droit de saisir du temps, et dans l'application cliente, il est **en lecture** : les totaux
@@ -39,8 +40,10 @@ Dans ce bloc : **Saisir du temps** :
 - **Durée** : des **jours**, des **heures** et des **minutes** (« 2 j 2 h 5 min », chacun facultatif) ; le total
   s'affiche dessous (« Soit 2,3 j », « Soit 2,5 h » ; une journée vaut 7 heures, réglable) ;
 - **Sur** : un message ou une note de la fiche ; sur une tâche projet, aussi **un nouveau message** ;
-- **Ce qui a été fait** (tâche projet, pour un nouveau message) : écrit dans l'historique de la tâche, avec le temps ;
-- **Facturable** ou non.
+- **Ce qui a été fait** (tâche projet, pour un nouveau message) : écrit dans l'historique de la tâche, avec le temps.
+
+Facturable ou non, c'est une option du ticket ou de la tâche, pas de chaque saisie : la fenêtre le rappelle quand la
+fiche est [non facturable](#modal-tma.temps.facturable).
 
 Le temps ne porte pas lui-même de texte : ce qui a été fait se lit dans le message ou la note sur lequel il porte. Sur
 un ticket, où un message va toujours avec un passage, on n'écrit rien avec le temps : pour le dire, écrivez d'abord une
@@ -62,12 +65,14 @@ ouvrir chaque fiche :
   ce jour-là, quel que soit leur état ; un clic sur une ligne ouvre sa fiche ;
 - sur chaque ligne : **Ce jour** (votre temps ce jour-là) et **Total** (le temps de tous, depuis le début) ;
 - **Temps** ouvre la fenêtre de saisie, la même que sur la fiche (raccourcis 10 min… ½ j, 1 j ; jours, heures,
-  minutes ; message ou note ; facturable), réglée sur le jour montré ;
+  minutes ; message ou note), réglée sur le jour montré ;
+- sous le titre, **Non facturable** si le ticket ou la tâche a cette [option](#modal-tma.temps.facturable) ;
 - l'**œil barré** masque une ligne qui ne vous intéresse pas, **le temps de la session** (jusqu'à la déconnexion) ;
   « N masquées » les montre pour les réafficher. Une ligne masquée revient d'elle-même les jours où vous y avez saisi du
   temps ;
 - le filtre **Application** ne garde que les applications clientes choisies (EDM…), et s'en souvient ;
-- en bas : **le total du jour** (en heures) et, à côté, **celui du mois** du jour montré.
+- en bas : **le total du jour** (en heures) et, à côté, **celui du mois** du jour montré, avec leur part non facturable
+  s'il y en a une : « 5 h (dont 1 h non facturable) ».
 
 Les totaux du bas et la colonne « Ce jour » ne comptent que **votre** temps ; « Total », celui de tout le Support.
 
@@ -76,11 +81,6 @@ Les totaux du bas et la colonne « Ce jour » ne comptent que **votre** temps ; 
 Tant qu'une saisie n'est pas **rattachée à une facture**, elle se modifie et se supprime. Une fois rattachée, elle
 est **verrouillée** (mention « Facturée » dans la liste), quel que soit l'état de la facture : il faut d'abord défaire le
 rattachement.
-
-## Le forfait
-
-Le temps **facturable** des tickets consomme le forfait du client. Si le forfait est réglé pour bloquer les
-dépassements, une saisie qui le ferait dépasser est refusée. Voir [Les forfaits](#modal-tma.forfaits).
 
 ## Depuis un assistant IA
 
@@ -91,4 +91,4 @@ Voir [Les commandes](#modal-tma.commandes).
 ## En détail
 
 - [Saisir une durée](#modal-tma.temps.saisie)
-- [Temps facturable](#modal-tma.temps.facturable)
+- [L'option « Non facturable »](#modal-tma.temps.facturable)

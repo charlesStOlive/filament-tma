@@ -36,6 +36,7 @@ final class TicketView
                 'starts_on' => $ticket->starts_on?->toDateString(),
                 'due_on' => $ticket->due_on?->toDateString(),
                 'time_minutes' => TimeTotals::for($ticket)['total_minutes'],
+                'non_billable' => $ticket->isNonBillable(),
                 'last_activity_at' => $ticket->last_activity_at?->toIso8601String(),
             ];
         }
@@ -54,6 +55,7 @@ final class TicketView
             'requester' => $ticket->requester?->name,
             'assignee' => $ticket->assignee?->name,
             'time_minutes' => TimeTotals::for($ticket)['total_minutes'],
+            'non_billable' => $ticket->isNonBillable(),
             'last_activity_at' => $ticket->last_activity_at?->toIso8601String(),
             'url' => rescue(fn () => TicketUrl::view($ticket), null, false),
         ];

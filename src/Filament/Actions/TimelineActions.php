@@ -66,7 +66,6 @@ final class TimelineActions
             $record,
             TimeEntryForm::minutes($data),
             Carbon::parse($data['worked_on'])->toDateString(),
-            (bool) ($data['billable'] ?? true),
             TimeEntryForm::message($data),
             $on?->ulid,
         );

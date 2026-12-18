@@ -4,6 +4,7 @@ namespace CharlesStOlive\FilamentTma\Commands;
 
 use CharlesStOlive\FilamentTma\Commands\Concerns\UsesTmaBackend;
 use CharlesStOlive\FilamentTma\Support\Duration;
+use CharlesStOlive\FilamentTma\Support\NonBillable;
 use Illuminate\Console\Command;
 
 /** `tma:show DES-0042` : un ticket, sa description et sa chronologie (en texte). */
@@ -29,7 +30,7 @@ class ShowTicketCommand extends Command
                 $this->line("<options=bold>{$t['ref']} — {$t['title']}</>");
                 $this->line(__('filament-tma::commands.show.state', [
                     'state' => $t['state_label'], 'side' => $t['waiting_on'] ?? $t['in_hands_of'] ?? '—', 'priority' => $t['priority'] ?? '—',
-                    'time' => Duration::format((int) $t['time_minutes'], Duration::AUTO),
+                    'time' => NonBillable::time(Duration::format((int) $t['time_minutes'], Duration::AUTO), ! empty($t['non_billable'])),
                 ]));
                 $this->line($t['kind'] === 'task'
                     ? __('filament-tma::commands.show.project', ['p' => $t['project'] ?? '—', 'a' => $t['assignee'] ?? '—'])

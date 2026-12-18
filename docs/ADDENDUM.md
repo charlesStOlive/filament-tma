@@ -83,7 +83,7 @@ contact.
 | **En pause** | Support | « Reprendre » → En cours, à la main ou à la date prévue |
 | **En attente du demandeur** | demandeur | « Répondre » (réponse) → En cours |
 | **Résolu** | demandeur | « Confirmer et clore » → Clos · « Retour au Support » (motif) → En cours |
-| **Clos**, **Annulé** | — | états finaux. Clos est l'état « terminé » de la facturation. |
+| **Clos**, **Annulé** | — | états finaux |
 
 Une seule exception, voulue : **le demandeur peut retirer sa demande tant qu'elle est Nouveau** (le Support n'a pas
 encore répondu), avec un motif.
@@ -168,7 +168,7 @@ jeu de migrations propres** (une par groupe de tables, au schéma final).
 - Installation existante : retirer de l'application les anciennes migrations `*tma*` publiées, publier les nouvelles,
   puis **`php artisan tma:reset-schema --force` avant `migrate`**. La commande supprime les tables du module et leurs
   lignes dans `migrations`, recrée le schéma, et garde par défaut les liaisons entre applications (applications
-  clientes, membres du Support reliés, forfaits) ; `--all` vide tout. Tickets, tâches, messages et temps sont perdus.
+  clientes, membres du Support reliés) ; `--all` vide tout. Tickets, tâches, messages et temps sont perdus.
 - Les droits `tma.ticket.workflow.*` disparaissent : `permissions:sync`, puis donner `correspond`, `handle` et les
   forçages aux rôles.
 
@@ -261,7 +261,8 @@ Décidé avec l'utilisateur (son tableau du 20/10), remplace « principal : cour
   une copie du nom et de l'email au moment de l'écriture. L'historique reste lisible même si
   l'utilisateur disparaît de l'autre côté.
 - Les deux côtés lisent, créent et modifient selon le tour (§3). Seul le maître :
-  - saisit du temps (heures ou jours, facturables ou non) sur les tickets et les tâches projet ;
+  - saisit du temps (heures ou jours) sur les tickets et les tâches projet, et les dit non facturables (une option
+    de la fiche) ;
   - crée des tâches projet ;
   - fait des brouillons invisibles et programme leur publication.
 
@@ -337,14 +338,14 @@ fournies).
 ```bash
 php artisan tma:list    [--client=] [--app=] [--state=] [--json]
 php artisan tma:show    {ref} [--json]
-php artisan tma:log     {ref} --hours=2 [--entry=] [--summary="…" (tâche)] [--date=] [--non-billable] [--json]
+php artisan tma:log     {ref} --hours=2 [--entry=] [--summary="…" (tâche)] [--date=] [--json]
 php artisan tma:comment {ref} --body="…" [--note] [--commit=704f0e3] [--json]   # sur un ticket, sans --note : un « En cours » du Support
 ```
 
 - **Protection** : chaque appel exige un jeton personnel (`TMA_CLI_TOKEN` dans `.env`, ou
   `--token`), jamais versionné.
   - Le jeton désigne un utilisateur, et ses permissions sont contrôlées comme dans l'interface.
-  - Chaque appel est audité avec l'origine « commande ».
+  - Chaque appel est enregistré avec l'origine « commande ».
 - **Dans le maître**, la commande agit directement.
 - **Dans un client**, elle appelle l'API du maître. Comme le temps ne se saisit que dans le maître,
   `tma:log` lancé depuis Desapp agit en tant qu'**utilisateur maître** : le jeton est un jeton de
@@ -357,7 +358,7 @@ php artisan tma:comment {ref} --body="…" [--note] [--commit=704f0e3] [--json] 
 ## 9. Facturation (lot 3)
 
 - Un **contrat et son trait** (par exemple `ProvidesInvoiceItems`) exposent ce qui reste à
-  facturer (tickets clôturés, tâches terminées, temps facturable par mois), à la manière de l'import
+  facturer (le temps facturable par mois, sans regarder l'état des tickets et des tâches), à la manière de l'import
   d'un devis dans `InvoiceResource`. La facture reçoit des items générés à partir de ces éléments.
 - **Dès le lot 1**, chaque saisie de temps a un lien de facturation (vide au départ). C'est lui qui
   porte le verrou du CDC §10.3 : une saisie liée à une facture n'est plus modifiable.
@@ -389,7 +390,7 @@ Décisions du 14/10/2026 :
   « Tickets » de la fiche du projet (`?project=` sur la création, des deux côtés), ou associé ensuite par le **Support
   seul** (maître, droit de modifier les projets), qui peut aussi l'en retirer ; un seul projet par ticket, de la même
   application. Le maître fait autorité : il ne prend le projet du client qu'à la transmission. Le ticket reste un
-  ticket de la TMA : son temps compte dans la TMA (le forfait), pas dans `Project::timeTotals()`. Suivi des temps :
+  ticket de la TMA : son temps compte dans la TMA, pas dans `Project::timeTotals()`. Suivi des temps :
   **par mois**, les tickets restent dans la ligne de la TMA et un projet qui a des tickets porte « (hors tickets de
   TMA) » ; **par projet**, ses tickets viennent sous lui sur une ligne sans mois (« TMA (DES-0012 …) · 3 h »), avant
   ses mois de tâches, et comptent dans son total, auquel se compare la fourchette.
@@ -409,7 +410,7 @@ Décisions du 14/10/2026 :
 - **Supprimer une tâche (15/10/2026)** : dans le maître seulement (droit `tma.task.delete`), quel que soit son état,
   depuis la liste (icône, action groupée) ou la fiche, après un avertissement qui dit ce qui part. La tâche part avec
   ses messages, ses notes et son temps ; publiée, elle disparaît aussi chez le client (l'état poussé porte
-  `deleted_at`). Suppression douce : numéro jamais redonné, trace dans l'audit, rien ne la défait dans l'interface.
+  `deleted_at`). Suppression douce : numéro jamais redonné, rien ne la défait dans l'interface.
   Refusée si du temps est rattaché à une facture. Les tickets ouverts depuis elle restent, sans lien.
 - **Publication (15/10/2026)** : sans date, une tâche part chez le client dès l'enregistrement ; avec une date, elle
   reste en brouillon et compte comme publiée **à l'heure dite** (date de publication, passage, dernière activité),
@@ -432,7 +433,7 @@ Décisions du 14/10/2026 :
   d'origine simplifié. Un ZIP reste accepté sans regarder dedans ; un PDF n'est pas inspecté (il se télécharge, avec
   `nosniff` et une CSP `sandbox`).
 - **Questions du Support (23/10/2026)**, décidé avec l'utilisateur : une tâche informe, une question engage. Plutôt
-  qu'un ticket ouvert à côté (son temps irait au forfait de TMA), deux sortes de messages sur une tâche : l'information
+  qu'un ticket ouvert à côté (son temps irait à la TMA), deux sortes de messages sur une tâche : l'information
   (le message d'avant, « Informer par courriel » compris) et la **question**, posée par le Support dans le maître, à des
   personnes du client choisies parmi les destinataires de la tâche (d'office ses principaux). C'est un message de
   premier niveau marqué `meta.question` (`to` : leurs identifiants dans l'application cliente ; `withdrawn_at` quand
@@ -445,6 +446,22 @@ Décisions du 14/10/2026 :
   « Projets » du tableau de bord. Code : `Workflow\Questions`, `Filament\Actions\QuestionActions`,
   `Support\Notifier`, `Support\Digest`. Le même jour, la publication d'une tâche se dit « Le Support a ajouté cette
   tâche au projet » (et non plus « publié une tâche pour vous » : la tâche est le travail du Support).
+- **Forfaits et journal d'audit retirés (18/12/2026)**, demande de l'utilisateur, qui n'en a pas l'usage : les CDC §11
+  (forfaits et seuils) et §23 (audit) ne s'appliquent plus. Partent les écrans, le widget, la route `POST allowances`,
+  les réglages `allowances` et `audit`, les droits et les tables (`drop_tma_allowances_and_audits_tables`). Restent
+  l'historique des passages et l'origine de chaque saisie (interface, API, commande), et `tma:cleanup`, dont le rapport
+  va dans les journaux de l'application.
+- **L'option « Non facturable » (18/12/2026)**, demande de l'utilisateur : facturable ou non est une **option du
+  ticket ou de la tâche** (`non_billable`), jamais son **état** : les textes des états (clos, terminé, annulé) ne
+  parlent plus de facturation, et les CDC §14.2 et §14.4 ne s'appuient plus sur eux. La fiche décide pour **tout son
+  temps**, déjà saisi compris ; la case « Facturable » de chaque saisie disparaît (formulaire, `tma:log
+  --non-billable`, `billable` de l'API, ignoré s'il arrive encore). La migration
+  `add_non_billable_to_tma_tickets_and_tasks` donne l'option aux fiches dont tout le temps était non facturable
+  (`tma:resync --all` l'envoie aux clients) ; une fiche qui mêlait les deux reste facturable en entier. Posée dans le
+  maître par qui saisit du temps (`TimeLog::setNonBillable()` : le bloc « Temps passé », ou le formulaire d'une
+  tâche), figée une fois du temps facturé ; le client la reçoit avec la fiche, sans notification. Elle se dit là où le
+  temps se lit (`Support\NonBillable`) : la fiche, la fenêtre de saisie, « Ma journée » et ses sommes, le suivi des
+  temps et ses copies.
 - **Fuseaux** : les dates s'enregistrent en UTC et s'affichent dans le fuseau du lecteur (`users.timezone` s'il
   existe, sinon celui de Filament), y compris dans les vues propres au module et les courriels (`Support\Dates`).
 
@@ -461,8 +478,8 @@ Chaque étape importante fait l'objet d'un commit.
 | **1b** | API des deux côtés et `docs/API.md`, transmission au centre de service, utilisateurs distants, synchro maître → client en file, ressources du maître, saisie de temps | Filbreeze + Desapp |
 | **1c** | Clôture automatique, courriels d'avertissement et de clôture, reprise des pauses à date | les deux |
 | **1d** | Commandes `tma:*` | les deux |
-| **2** | Tâches projet, brouillons et publication programmée, forfaits et seuils, récapitulatif quotidien | les deux |
-| **3** | Facturation (`ProvidesInvoiceItems`), nettoyage des fichiers, audit complet | les deux |
+| **2** | Tâches projet, brouillons et publication programmée, récapitulatif quotidien | les deux |
+| **3** | Facturation (`ProvidesInvoiceItems`), nettoyage des fichiers | les deux |
 
 ---
 
@@ -471,9 +488,6 @@ Chaque étape importante fait l'objet d'un commit.
 Lots 1 et 2 réalisés (branche `lot-2` du plugin, `tma` de Filbreeze). Choix faits en l'absence de consigne, à
 valider :
 
-- **Forfaits** : seul le temps **facturable** des **tickets** consomme le forfait (`allowances.consume`) ; seuils
-  80/90/100/110 % ; le dépassement ne bloque pas (`allowances.block_overage`) ; les seuils préviennent les adresses
-  de `allowances.notify`.
 - **Notifications** : aucune notification immédiate par défaut, tout passe par le récapitulatif quotidien (jours
   ouvrés, 8 h). La clôture automatique prévient toujours.
 - **Brouillons du maître** : la publication met le ticket en **Nouveau** ; son auteur en est le contact au Support.

@@ -15,8 +15,7 @@ le demandeur.
 
 ## Confirmer et clore (le demandeur)
 
-Le résultat convient : le ticket est **Clos**, avec le mot du demandeur s'il en écrit un. C'est l'état qui permet de le
-facturer entièrement.
+Le résultat convient : le ticket est **Clos**, avec le mot du demandeur s'il en écrit un.
 
 ## Retour au Support (le demandeur)
 

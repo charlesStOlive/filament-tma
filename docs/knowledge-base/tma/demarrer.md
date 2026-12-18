@@ -116,8 +116,6 @@ Support, `tma.ticket.handle` fait d'une personne un **membre du Support**. Les f
 | `time.display_unit` | `hours` | unité d'affichage du temps |
 | `auto_close.after_days` | 28 | clôture d'un ticket sans réponse du demandeur |
 | `auto_close.warn_days_before` | 7 | avertissement avant la clôture |
-| `allowances.thresholds` | 80, 90, 100, 110 | seuils des forfaits, en % |
-| `allowances.block_overage` | non | refuser une saisie qui dépasserait le forfait |
 | `notifications.digest.at` | 08:00 | heure du bilan du matin (les tickets) |
 | `notifications.weekly.day`, `.at` | lundi, 08:00 | jour et heure du bilan de la semaine (les tâches projet) |
 | `notifications.defaults` | bilan du matin, bilan de la semaine | valeurs initiales de Mon profil › Notifications du Support (lien « Notifications › Mes notifications » dans les tickets) ; `mail` y ajoute l'e-mail direct |

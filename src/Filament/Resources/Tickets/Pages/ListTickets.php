@@ -4,7 +4,6 @@ namespace CharlesStOlive\FilamentTma\Filament\Resources\Tickets\Pages;
 
 use CharlesStOlive\FilamentTma\Filament\Actions\NotificationActions;
 use CharlesStOlive\FilamentTma\Filament\Resources\Tickets\TicketResource;
-use CharlesStOlive\FilamentTma\Filament\Widgets\AllowanceOverview;
 use CharlesStOlive\FilamentTma\States\Ticket\TicketState;
 use CharlesStOlive\FilamentTma\Support\MasterLinks;
 use CharlesStOlive\FilamentTma\Support\Tma;
@@ -107,11 +106,6 @@ class ListTickets extends ListRecords
                 ->all())
             ->filter()
             ->all();
-    }
-
-    protected function getHeaderWidgets(): array
-    {
-        return [AllowanceOverview::class];
     }
 
     protected function getHeaderActions(): array

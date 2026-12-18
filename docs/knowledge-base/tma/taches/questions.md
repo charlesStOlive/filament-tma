@@ -9,7 +9,7 @@ order: 15
 Une tâche **informe** le client : ce qu'on y écrit lui parvient dans la cloche et dans son bilan de la semaine, sans
 rien attendre de lui. Quand le Support a besoin d'une **réponse** (un choix, une validation, une information), il pose
 une **question** dans la tâche : elle engage, comme un ticket qui attend quelqu'un. Elle reste dans la tâche, et le
-temps passé va au projet, pas au forfait de TMA.
+temps passé va au projet, pas à la TMA.
 
 ## Chez le Support
 

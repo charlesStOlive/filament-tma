@@ -16,7 +16,7 @@ return [
     'reset' => [
         'unpublished' => 'The module’s migrations are not published (:names): php artisan vendor:publish --tag=filament-tma-migrations',
         'old_migrations' => 'First remove the module’s old migrations from database/migrations: :names',
-        'confirm_keep' => 'Delete the module’s tickets, tasks, messages, notes and time and recreate its tables (linked applications, Support members and allowances are kept)?',
+        'confirm_keep' => 'Delete the module’s tickets, tasks, messages, notes and time and recreate its tables (linked applications and Support members are kept)?',
         'confirm_all' => 'Delete ALL the module’s data, links between applications included, and recreate its tables?',
         'force_required' => 'In production, --force is required.',
         'done' => 'Module schema recreated.',

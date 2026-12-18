@@ -23,7 +23,7 @@ interface Backend
      *
      * @return array<string, mixed> la saisie de temps et le message sur lequel elle porte
      */
-    public function logTime(string $ref, int $minutes, ?string $workedOn, ?string $summary, bool $billable, bool $internal, ?string $entry = null): array;
+    public function logTime(string $ref, int $minutes, ?string $workedOn, ?string $summary, bool $internal, ?string $entry = null): array;
 
     /**
      * Une note, ou un message. Sur un ticket, le message est un « En cours » du Support (`Workflow\Moves\Progress`),

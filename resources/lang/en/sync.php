@@ -31,6 +31,5 @@ return [
         'link_agent' => 'Linking agent :email',
         'unlink_agent' => 'Unlinking agent :email',
         'push_files' => 'Sending files',
-        'push_allowances' => 'Sending allowances',
     ],
 ];

@@ -9,7 +9,6 @@ use CharlesStOlive\FilamentTma\Models\Entry;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Models\TimeEntry;
-use CharlesStOlive\FilamentTma\Support\Auditor;
 use CharlesStOlive\FilamentTma\Sync\Mirror;
 use CharlesStOlive\FilamentTma\Workflow\Context;
 use CharlesStOlive\FilamentTma\Workflow\TaskWorkflow;
@@ -55,9 +54,9 @@ final class LocalBackend implements Backend
         $context = $this->context();
 
         if ($subject instanceof ProjectTask) {
-            Auditor::as($context, fn () => app(TaskWorkflow::class)->run($subject, $move, $data, $context));
+            app(TaskWorkflow::class)->run($subject, $move, $data, $context);
         } elseif (! $subject->transitions()->where('ulid', $transitionUlid)->exists()) {
-            Auditor::as($context, fn () => app(TicketWorkflow::class)->run($subject, $move, $data, $context, $transitionUlid));
+            app(TicketWorkflow::class)->run($subject, $move, $data, $context, $transitionUlid);
         }
 
         return $subject->refresh();
@@ -75,12 +74,12 @@ final class LocalBackend implements Backend
         $context = $this->context();
         $parent = filled($parentUlid) ? $subject->entries()->where('ulid', $parentUlid)->first() : null;
 
-        $entry = Auditor::as($context, fn () => DB::transaction(function () use ($subject, $type, $body, $context, $parent, $files, $private, $meta): Entry {
+        $entry = DB::transaction(function () use ($subject, $type, $body, $context, $parent, $files, $private, $meta): Entry {
             $entry = app(Timeline::class)->add($subject, EntryType::from($type), $body, $context, $parent, $meta, private: $private);
             Mirror::files($entry, $files);
 
             return $entry;
-        }));
+        });
 
         return ['subject' => $subject->refresh(), 'entry' => $entry];
     }
@@ -99,13 +98,13 @@ final class LocalBackend implements Backend
         $entry = $subject->entries()->where('ulid', $ulid)->firstOrFail();
         $timeline = app(Timeline::class);
 
-        Auditor::as($context, fn () => DB::transaction(function () use ($timeline, $entry, $context, $data): void {
+        DB::transaction(function () use ($timeline, $entry, $context, $data): void {
             match (true) {
                 (bool) ($data['delete'] ?? false) => $timeline->delete($entry, $context),
                 array_key_exists('archived', $data) => $timeline->archive($entry, (bool) $data['archived'], $context),
                 default => $this->editEntry($entry, $data, $context),
             };
-        }));
+        });
 
         return $subject->refresh();
     }
@@ -192,7 +191,7 @@ final class LocalBackend implements Backend
         return TicketView::detail($ticket, $this->user);
     }
 
-    public function logTime(string $ref, int $minutes, ?string $workedOn, ?string $summary, bool $billable, bool $internal, ?string $entry = null): array
+    public function logTime(string $ref, int $minutes, ?string $workedOn, ?string $summary, bool $internal, ?string $entry = null): array
     {
         $ticket = $this->find($ref);
         $context = $this->context();
@@ -205,19 +204,17 @@ final class LocalBackend implements Backend
 
         // Le temps porte sur le message qui dit ce qui a été fait (CDC §16) : le résumé l'écrit dans l'historique (ou
         // une note sur le ticket, avec `$internal`), ensemble ou pas du tout ; ou c'est un message qui existe déjà.
-        return Auditor::as($context, function () use ($ticket, $minutes, $workedOn, $summary, $billable, $internal, $context, $on): array {
-            $time = filled($summary)
-                ? app(TimeLog::class)->addWithMessage($ticket, $minutes, $workedOn, self::toHtml($summary), $context, $billable, $internal ? EntryType::Note : EntryType::Comment)
-                : app(TimeLog::class)->add($ticket, $minutes, $workedOn, $context, $billable, $on);
+        $time = filled($summary)
+            ? app(TimeLog::class)->addWithMessage($ticket, $minutes, $workedOn, self::toHtml($summary), $context, $internal ? EntryType::Note : EntryType::Comment)
+            : app(TimeLog::class)->add($ticket, $minutes, $workedOn, $context, $on);
 
-            return [
-                'ticket' => $ticket->number,
-                'time_entry' => ['ulid' => $time->ulid, 'minutes' => $time->minutes, 'worked_on' => $time->worked_on->toDateString(), 'billable' => $time->billable],
-                'summary_entry' => filled($summary) ? $time->entry?->ulid : null,
-                'entry' => $time->entry?->ulid,
-                'time_total_minutes' => (int) $ticket->timeEntries()->sum('minutes'),
-            ];
-        });
+        return [
+            'ticket' => $ticket->number,
+            'time_entry' => ['ulid' => $time->ulid, 'minutes' => $time->minutes, 'worked_on' => $time->worked_on->toDateString(), 'billable' => ! $ticket->isNonBillable()],
+            'summary_entry' => filled($summary) ? $time->entry?->ulid : null,
+            'entry' => $time->entry?->ulid,
+            'time_total_minutes' => (int) $ticket->timeEntries()->sum('minutes'),
+        ];
     }
 
     /**
@@ -237,7 +234,8 @@ final class LocalBackend implements Backend
                 'actor' => $time->actor?->name,
                 'worked_on' => $time->worked_on->toDateString(),
                 'minutes' => $time->minutes,
-                'billable' => $time->billable,
+                // L'option de la fiche ; une application d'avant elle lit encore la clé sur chaque saisie.
+                'billable' => ! $ticket->isNonBillable(),
                 'invoiced' => $time->isInvoiced(),
                 'entry_ulid' => $time->entry?->ulid,
             ])
@@ -245,7 +243,7 @@ final class LocalBackend implements Backend
     }
 
     /**
-     * Modifie une saisie de temps (`minutes`, `worked_on`, `billable`, `entry_ulid` ; `summary` écrit un nouveau message
+     * Modifie une saisie de temps (`minutes`, `worked_on`, `entry_ulid` ; `summary` écrit un nouveau message
      * sur lequel elle porte désormais), ou la supprime (`delete`). Une saisie facturée ne bouge plus (`TimeEntry`).
      *
      * @param  array<string, mixed>  $data
@@ -258,25 +256,23 @@ final class LocalBackend implements Backend
         $time = $ticket->timeEntries()->where('ulid', strtolower($ulid))->first()
             ?? throw new InvalidArgumentException(__('filament-tma::commands.backend.time_not_found', ['ref' => $ticket->number, 'time' => $ulid]));
 
-        Auditor::as($context, function () use ($ticket, $time, $data, $context): void {
-            if (! empty($data['delete'])) {
-                $time->delete();
+        if (! empty($data['delete'])) {
+            $time->delete();
 
-                return;
-            }
+            return $ticket->refresh();
+        }
 
-            $entry = match (true) {
-                filled($data['summary'] ?? null) => app(Timeline::class)->add($ticket, EntryType::Comment, self::toHtml((string) $data['summary']), $context),
-                ! array_key_exists('entry_ulid', $data) => $time->entry,
-                filled($data['entry_ulid']) => $this->entryOf($ticket, (string) $data['entry_ulid']),
-                default => null,
-            };
+        $entry = match (true) {
+            filled($data['summary'] ?? null) => app(Timeline::class)->add($ticket, EntryType::Comment, self::toHtml((string) $data['summary']), $context),
+            ! array_key_exists('entry_ulid', $data) => $time->entry,
+            filled($data['entry_ulid']) => $this->entryOf($ticket, (string) $data['entry_ulid']),
+            default => null,
+        };
 
-            $time->update([
-                ...collect($data)->only(['minutes', 'worked_on', 'billable'])->filter(fn (mixed $value): bool => $value !== null)->all(),
-                'entry_id' => $entry?->getKey(),
-            ]);
-        });
+        $time->update([
+            ...collect($data)->only(['minutes', 'worked_on'])->filter(fn (mixed $value): bool => $value !== null)->all(),
+            'entry_id' => $entry?->getKey(),
+        ]);
 
         return $ticket->refresh();
     }
@@ -302,10 +298,10 @@ final class LocalBackend implements Backend
 
         // Sur un ticket, un message va avec un passage : celui du Support qui garde la main, « En cours ».
         if ($ticket instanceof Ticket && ! $note) {
-            $transition = Auditor::as($context, fn () => app(TicketWorkflow::class)->run($ticket, 'progress', array_filter([
+            $transition = app(TicketWorkflow::class)->run($ticket, 'progress', array_filter([
                 'message' => self::toHtml($body),
                 'commit' => $commit,
-            ], fn (mixed $value): bool => $value !== null), $context));
+            ], fn (mixed $value): bool => $value !== null), $context);
             $entry = $ticket->entries()->where('meta->transition', $transition->ulid)->firstOrFail();
 
             return ['ticket' => $ticket->number, 'entry' => $entry->ulid, 'type' => $entry->type->value, 'state' => $ticket->refresh()->state::getMorphClass()];
@@ -315,7 +311,7 @@ final class LocalBackend implements Backend
             throw new InvalidArgumentException(__('filament-tma::messages.commit.support_only'));
         }
 
-        $entry = Auditor::as($context, fn () => app(Timeline::class)->add($ticket, $note ? EntryType::Note : EntryType::Comment, self::toHtml($body), $context));
+        $entry = app(Timeline::class)->add($ticket, $note ? EntryType::Note : EntryType::Comment, self::toHtml($body), $context);
 
         return ['ticket' => $ticket->number, 'entry' => $entry->ulid, 'type' => $entry->type->value];
     }

@@ -17,5 +17,5 @@ Une fois que le Support a répondu, plus personne ne l'annule dans le circuit no
 Le **motif** reste dans l'historique du ticket, avec son auteur et sa date : écrivez-le pour quelqu'un qui le lira
 dans six mois.
 
-Un ticket **annulé** est abandonné ; un ticket **clos** est terminé (et peut être facturé). Ni l'un ni l'autre ne
+Un ticket **annulé** est abandonné ; un ticket **clos** est terminé. Ni l'un ni l'autre ne
 se rouvre : si le besoin revient, créez une nouvelle demande en citant l'ancien numéro.

@@ -177,7 +177,7 @@ final class ClientDemo extends Scenario
     private function agentTime(Ticket $ticket, Authenticatable $user, int $minutes, Entry $on): void
     {
         $context = Context::ui($user)->forSubject($ticket->refresh());
-        $snapshot = app(MasterClient::class)->agentTime($context->agent, $ticket, $minutes, now()->toDateString(), true, entryUlid: $on->ulid);
+        $snapshot = app(MasterClient::class)->agentTime($context->agent, $ticket, $minutes, now()->toDateString(), entryUlid: $on->ulid);
         DB::transaction(fn () => Mirror::snapshot($snapshot));
     }
 

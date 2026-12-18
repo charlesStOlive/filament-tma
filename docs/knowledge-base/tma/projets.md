@@ -31,8 +31,8 @@ Un ticket de TMA entre dans un projet :
 - créé depuis le projet : onglet **Tickets**, **Nouveau ticket** (pour qui peut faire une demande, des deux côtés) ;
 - ou associé ensuite par le Support : onglet **Tickets**, **Associer des tickets** (voir plus bas).
 
-Un ticket rangé dans un projet **reste un ticket de TMA** : son temps compte dans la TMA (le forfait), pas dans le
-temps du projet. L'onglet en donne le temps de chacun et le total. La fiche du ticket cite son **Projet**.
+Un ticket rangé dans un projet **reste un ticket de TMA** : son temps compte dans la TMA, pas dans le temps du
+projet. L'onglet en donne le temps de chacun et le total. La fiche du ticket cite son **Projet**.
 
 ### Associer des tickets
 

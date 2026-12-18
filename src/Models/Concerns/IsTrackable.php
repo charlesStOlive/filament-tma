@@ -12,10 +12,21 @@ use CharlesStOlive\FilamentTma\Support\Tma;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Collection;
+use LogicException;
 
 /** Les relations et aides communes à un objet suivi (`Contracts\Trackable`). */
 trait IsTrackable
 {
+    /** Comme le temps facturé (`TimeEntry`), l'option qui en décide est verrouillée dans le modèle. */
+    public static function bootIsTrackable(): void
+    {
+        static::updating(function (self $subject): void {
+            if ($subject->isDirty('non_billable') && $subject->hasInvoicedTime()) {
+                throw new LogicException(__('filament-tma::time.errors.invoiced_no_option'));
+            }
+        });
+    }
+
     public function entries(): MorphMany
     {
         return $this->morphMany(Entry::class, 'subject');
@@ -36,6 +47,16 @@ trait IsTrackable
     public function timeEntries(): MorphMany
     {
         return $this->morphMany(TimeEntry::class, 'subject');
+    }
+
+    public function isNonBillable(): bool
+    {
+        return (bool) $this->non_billable;
+    }
+
+    public function hasInvoicedTime(): bool
+    {
+        return $this->timeEntries()->whereNotNull('invoice_id')->exists();
     }
 
     public function touchActivity(): void

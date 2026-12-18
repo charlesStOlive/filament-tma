@@ -16,7 +16,6 @@ use CharlesStOlive\FilamentTma\Commands\ResumePausedTicketsCommand;
 use CharlesStOlive\FilamentTma\Commands\ResyncCommand;
 use CharlesStOlive\FilamentTma\Commands\SendDigestCommand;
 use CharlesStOlive\FilamentTma\Commands\ShowTicketCommand;
-use CharlesStOlive\FilamentTma\Events\AllowanceThresholdReached;
 use CharlesStOlive\FilamentTma\Events\AutoCloseWarned;
 use CharlesStOlive\FilamentTma\Events\EntryAdded;
 use CharlesStOlive\FilamentTma\Events\EntryChanged;
@@ -31,11 +30,7 @@ use CharlesStOlive\FilamentTma\Events\TimeEntryChanged;
 use CharlesStOlive\FilamentTma\Filament\Livewire\AgentTimeEntries;
 use CharlesStOlive\FilamentTma\Filament\Resources\Tasks\TaskResource;
 use CharlesStOlive\FilamentTma\Filament\Resources\Tickets\TicketResource;
-use CharlesStOlive\FilamentTma\Listeners\AuditTrail;
-use CharlesStOlive\FilamentTma\Listeners\CheckAllowances;
-use CharlesStOlive\FilamentTma\Listeners\NotifyAllowanceThreshold;
 use CharlesStOlive\FilamentTma\Listeners\NotifyFollowers;
-use CharlesStOlive\FilamentTma\Listeners\QueueAllowancesPush;
 use CharlesStOlive\FilamentTma\Listeners\QueuePush;
 use CharlesStOlive\FilamentTma\Models\Notice;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
@@ -92,6 +87,8 @@ class FilamentTmaServiceProvider extends PackageServiceProvider
                 'add_opening_to_tma_tickets_table',
                 'add_project_to_tma_tickets_table',
                 'add_panel_url_to_tma_instances_table',
+                'drop_tma_allowances_and_audits_tables',
+                'add_non_billable_to_tma_tickets_and_tasks',
             ]);
     }
 
@@ -126,14 +123,7 @@ class FilamentTmaServiceProvider extends PackageServiceProvider
         // Le temps passé d'un membre du Support, dans le volet d'une fiche (`HasInfoPane::timeBlock()`).
         Livewire::component('filament-tma.agent-time-entries', AgentTimeEntries::class);
 
-        if (config('filament-tma.audit.enabled', true)) {
-            AuditTrail::register();
-        }
-
         Event::listen([TicketTransitioned::class, TaskTransitioned::class, EntryAdded::class, SnapshotMirrored::class], NotifyFollowers::class);
-        Event::listen(TimeEntryChanged::class, CheckAllowances::class);
-        Event::listen(TimeEntryChanged::class, QueueAllowancesPush::class);
-        Event::listen(AllowanceThresholdReached::class, NotifyAllowanceThreshold::class);
         Event::listen([
             TicketTransitioned::class, TaskTransitioned::class, EntryAdded::class, EntryChanged::class,
             TicketUpdated::class, TaskUpdated::class, TaskDeleted::class, AutoCloseWarned::class, TimeEntryChanged::class,

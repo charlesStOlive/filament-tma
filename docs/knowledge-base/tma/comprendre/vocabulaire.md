@@ -46,7 +46,7 @@ Sans nom court, le module dit « Publier chez le client » et « Correspondants 
 | En attente du demandeur | le demandeur | des précisions lui ont été demandées |
 | En pause | le Support | suspendu jusqu'à une date, puis repris tout seul |
 | Résolu | le demandeur | le travail est fait : il confirme, ou renvoie la demande |
-| Clos | — | terminé ; c'est l'état qui permet la facturation complète |
+| Clos | — | terminé : il ne se rouvre pas |
 | Annulé | — | retiré par son demandeur ou refusé par le Support, avec son motif |
 
 ## Changer un mot

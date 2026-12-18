@@ -37,6 +37,7 @@ use Spatie\ModelStates\HasStates;
  * @property string $ulid
  * @property string $number
  * @property string $target_instance_uid
+ * @property bool $non_billable l'option « Non facturable » : tout le temps de la tâche, quel que soit son état
  * @property TaskState $state
  * @property Carbon|null $starts_on le début ; sans saisie, le jour de la création
  * @property Carbon|null $due_on l'échéance prévue (pas une fin fixe : la tâche finit quand elle est terminée, `done_at`)
@@ -56,6 +57,7 @@ class ProjectTask extends Model implements HasMedia, HasRichContent, Trackable
     protected $guarded = [];
 
     protected $attributes = [
+        'non_billable' => false,
         'sync_status' => 'local',
     ];
 
@@ -63,6 +65,7 @@ class ProjectTask extends Model implements HasMedia, HasRichContent, Trackable
     {
         return [
             'state' => TaskState::class,
+            'non_billable' => 'boolean',
             'sync_status' => SyncStatus::class,
             'starts_on' => 'date',
             'due_on' => 'date',

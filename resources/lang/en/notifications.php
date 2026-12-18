@@ -135,16 +135,6 @@ return [
         'for_information' => 'For information',
         'settings' => 'Notification settings',
     ],
-    'allowance' => [
-        'exceeded' => 'exceeded (:threshold %)',
-        'used_up' => 'fully used',
-        'reached' => ':threshold % used',
-        'subject' => 'Allowance :label: :what',
-        'greeting' => 'Hello,',
-        'line' => 'The “:label” allowance is :what over the period :period.',
-        'figures' => 'Allocated: :allocated · used: :consumed · remaining: :remaining:overage.',
-        'overage' => 'overage: :o',
-    ],
     'daily' => [
         'sections' => [
             'yours' => 'Your requests waiting for your answer or your confirmation',

@@ -147,7 +147,6 @@ reçoit ainsi un rappel à 7 et 14 jours, puis l'avertissement de clôture à 21
 
 - **La clôture automatique** : le demandeur est averti 7 jours avant (comme un ticket qui l'attend), puis la clôture
   arrive dans sa cloche et son bilan.
-- **Les seuils des forfaits** : les adresses configurées. Voir [Les forfaits](#modal-tma.forfaits).
 
 ## Les tâches automatiques
 

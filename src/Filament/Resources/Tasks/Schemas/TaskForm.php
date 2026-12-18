@@ -16,6 +16,7 @@ use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -135,6 +136,12 @@ class TaskForm
                     ->hintAction(Help::action('tma.taches.publication', __('filament-tma::tasks.help.publish')))
                     ->visible(fn (?ProjectTask $record): bool => $record === null || ! $record->isShared()),
             ]),
+            // Tout son temps, déjà saisi ou à venir, quel que soit l'état de la tâche ; figé une fois du temps facturé.
+            Toggle::make('non_billable')->label(__('filament-tma::common.not_billable'))
+                ->helperText(__('filament-tma::time.billing.task_help'))
+                ->disabled(fn (?ProjectTask $record): bool => (bool) $record?->hasInvoicedTime())
+                ->hintAction(Help::action('tma.temps.facturable', __('filament-tma::time.billing.help')))
+                ->columnSpanFull(),
             RichEditor::make('description')->label(__('filament-tma::common.description'))
                 ->hintAction(Help::action('tma.chronologie.mise-en-forme', __('filament-tma::common.text_formatting')))
                 ->toolbarButtons([

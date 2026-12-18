@@ -19,7 +19,6 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
@@ -34,7 +33,8 @@ use Illuminate\Support\Str;
  * dans une application cliente (`TimelineActions::agentTime()`) : le jour, la durée en jours, heures et minutes (« 2 j
  * 2 h 5 min » ; les raccourcis la remplissent, le total s'affiche dessous), et ce sur quoi porte le temps. Le temps ne dit pas lui-même ce qui a été fait : il porte sur un message ou une note
  * de la fiche, ou, sans l'un ni l'autre, sur la fiche entière ; sur une tâche, aussi sur le message écrit ici
- * (`message`). Sur un ticket, pas de texte : un message y va avec un passage.
+ * (`message`). Sur un ticket, pas de texte : un message y va avec un passage. Facturable ou non, c'est la fiche qui le
+ * dit : le formulaire le rappelle quand elle a l'option « Non facturable ».
  */
 final class TimeEntryForm
 {
@@ -69,6 +69,10 @@ final class TimeEntryForm
     public static function components(Closure $subject): array
     {
         return [
+            Text::make(__('filament-tma::time.form.not_billable'))
+                ->color('warning')
+                ->visible(fn (): bool => $subject()->isNonBillable())
+                ->columnSpanFull(),
             self::presets(),
             Grid::make(['default' => 3, 'sm' => 4])->columnSpanFull()->schema([
                 DatePicker::make('worked_on')->label(__('filament-tma::common.date_on'))->required()->default(now())->maxDate(now()->addDay())
@@ -120,8 +124,6 @@ final class TimeEntryForm
                     ! $get('entry_id')
                     JS)
                 ->columnSpanFull(),
-            Toggle::make('billable')->label(__('filament-tma::time.form.billable'))->default(true)
-                ->hintAction(Help::action('tma.temps.facturable', __('filament-tma::time.form.billable_doc'))),
         ];
     }
 
@@ -169,11 +171,10 @@ final class TimeEntryForm
     {
         $message = self::message($data);
         $minutes = self::minutes($data);
-        $billable = (bool) ($data['billable'] ?? true);
 
         return $message !== null
-            ? app(TimeLog::class)->addWithMessage($subject, $minutes, $data['worked_on'], $message, Context::current(), $billable)
-            : app(TimeLog::class)->add($subject, $minutes, $data['worked_on'], Context::current(), $billable,
+            ? app(TimeLog::class)->addWithMessage($subject, $minutes, $data['worked_on'], $message, Context::current())
+            : app(TimeLog::class)->add($subject, $minutes, $data['worked_on'], Context::current(),
                 filled($data['entry_id'] ?? null) ? $subject->entries()->find($data['entry_id']) : null);
     }
 

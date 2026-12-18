@@ -7,13 +7,12 @@ Filbreeze) et des applications **clientes** (Desapp…).
 - Décisions de conception, qui prévalent sur le CDC : [docs/ADDENDUM.md](docs/ADDENDUM.md)
 - API entre les applications : [docs/API.md](docs/API.md)
 
-**État : lots 1 et 2 terminés ; lot 3 : audit et nettoyage faits, facturation à décider.**
+**État : lots 1 et 2 terminés ; lot 3 : nettoyage fait, facturation à décider.**
 
 - Lot 1 : tickets, workflow, chronologie, transmission au centre de service et synchronisation, temps passé,
   clôture automatique, commandes `tma:*`.
-- Lot 2 : tâches projet, brouillons du maître et publication programmée, forfaits et seuils, récapitulatif
-  quotidien et notifications.
-- Lot 3 : journal d'audit et nettoyage. Reste la facturation vers les factures de Filbreeze, à discuter.
+- Lot 2 : tâches projet, brouillons du maître et publication programmée, récapitulatif quotidien et notifications.
+- Lot 3 : nettoyage. Reste la facturation vers les factures de Filbreeze, à discuter.
 
 ## Installation
 
@@ -42,10 +41,10 @@ use CharlesStOlive\FilamentTma\FilamentTmaPlugin;
 
 ## L'aide intégrée (base de connaissances)
 
-Le plugin embarque son aide pour `guava/filament-knowledge-base` : 13 pages dans `docs/knowledge-base/tma/` (groupe
+Le plugin embarque son aide pour `guava/filament-knowledge-base` : 14 pages dans `docs/knowledge-base/tma/` (groupe
 « TMA et tâches projet »). Elles couvrent la compréhension du module, la configuration de départ, les tickets, la
-chronologie, le temps, les tâches, les forfaits, les notifications, la synchronisation, les droits, les commandes,
-l'audit et un glossaire.
+chronologie, le temps, les tâches, les notifications, la synchronisation, les droits, les commandes, le nettoyage et
+un glossaire.
 
 - `vendor:publish --tag=filament-tma-docs` les copie dans `docs/knowledge-base/fr` de l'application. Ajoutez-le au
   `post-autoload-dump` de `composer.json` (avec `--force`) pour qu'elles suivent les mises à jour.
@@ -76,7 +75,6 @@ Dépendances : `charlesstolive/filament-state-fusion-enhanced` (les états), `fi
 | `TMA_MASTER_URL`, `TMA_MASTER_TOKEN`, `TMA_MASTER_API_USER` | mode client : le maître, et le compte dont il détient un jeton (voir [docs/API.md](docs/API.md)). Sans URL, on ne fait que des brouillons |
 | `TMA_PUBLIC_URL` | maître : son adresse vue des applications clientes (`http://filbreeze.test` en développement) |
 | `TMA_CLI_TOKEN` | le jeton personnel utilisé par les commandes `tma:*` |
-| `TMA_ALLOWANCE_NOTIFY` | maître : adresses prévenues aux seuils des forfaits (séparées par des virgules) |
 | `TMA_ATTACHMENTS_DISK` | disque **privé** des fichiers (défaut `local`) |
 | `TMA_AI_ORTHOGRAPHY` | `false` éteint la correction orthographique par l'IA (défaut `true` ; sans clé API, elle ne s'affiche pas de toute façon) |
 
@@ -162,7 +160,9 @@ Le contrat `Contracts\Trackable` (CDC §5) couvre :
   Ajouter une entrée ne change jamais l'état.
 - **le temps** (`Workflow\TimeLog`, maître seulement) : une saisie par intervention, en minutes, datée (elle se
   range dans son mois). La saisie se fait en minutes, heures ou jours (`time.day_minutes`, 7 h). Une saisie
-  rattachée à une facture est verrouillée. Le client reçoit les totaux, global et par mois.
+  rattachée à une facture est verrouillée. Le client reçoit les totaux, global et par mois. Facturable ou non, c'est une
+  option du ticket ou de la tâche (`non_billable`, `TimeLog::setNonBillable()`), qui vaut pour tout son temps ; jamais
+  son état.
 - **la synchronisation** :
   - du client vers le maître, l'appel est synchrone et annulé en cas d'échec ;
   - du maître vers le client, l'envoi passe par la file avec des tentatives (`Jobs\PushToInstance`).
@@ -195,25 +195,11 @@ La demande se rattache au ticket ou à la tâche, ou à l'utilisateur sur une pa
 `tma:{tickets|tasks}:{composer|form}`. À l'application, la page relit le texte dans la demande en base, et seulement
 si elle est de l'utilisateur connecté.
 
-## Les forfaits
-
-`Models\Allowance`, écran « Forfaits » du maître (CDC §11) :
-
-- **le volume** est défini par mois ou par trimestre, pour un client (partagé entre ses applications) ou pour une
-  application ;
-- **la consommation** est le temps facturable des tickets (`allowances.consume` peut y ajouter les tâches) ;
-- **le suivi** affiche le restant, le pourcentage, le dépassement et le détail par mois ;
-- **les seuils** sont à 80, 90, 100 et 110 % (`allowances.thresholds`). Chacun lance
-  `Events\AllowanceThresholdReached` une fois par période (réinitialisable) et prévient `allowances.notify` ;
-- **un dépassement** ne bloque pas la saisie, sauf avec `allowances.block_overage`.
-
-Le client reçoit l'état de ses forfaits et l'affiche en tête de ses tickets (widget `AllowanceOverview`).
-
 ## Jeu d'exemples
 
 `tma:demo` vide les données de travail du module dans l'application où on la lance (tickets, tâches, projets,
-messages, notes, temps et leurs fichiers ; restent les applications reliées, les membres du Support, les forfaits et
-les utilisateurs) et rejoue des cas par le vrai workflow : les deux applications se synchronisent comme en vrai. Pour
+messages, notes, temps et leurs fichiers ; restent les applications reliées, les membres du Support et les
+utilisateurs) et rejoue des cas par le vrai workflow : les deux applications se synchronisent comme en vrai. Pour
 repartir de zéro, dans l'ordre :
 
 ```bash
@@ -238,7 +224,7 @@ Le plugin a un seul jeu de migrations (addendum §3 bis). Dans une installation 
 (`vendor:publish --tag=filament-tma-migrations`), puis, **avant** `migrate` :
 
 ```bash
-php artisan tma:reset-schema --force   # garde les applications reliées, les membres du Support, les forfaits
+php artisan tma:reset-schema --force   # garde les applications reliées, les membres du Support
 php artisan tma:reset-schema --all --force   # vide tout
 php artisan permissions:sync --force   # puis donner correspond / handle / les forçages aux rôles
 ```
@@ -280,21 +266,7 @@ marqué relance et prévient tout de suite qui a la main.
 arrive de l'autre application par l'état recopié (`Events\SnapshotMirrored`). Une même chose n'est dite qu'une fois à
 une personne, et jamais à son auteur. Les exemples de `tma:demo` ne préviennent personne.
 
-## Audit et nettoyage
-
-**Le journal d'audit** (CDC §23, écran « Journal d'audit », lecture seule, droit `tma.audit.viewany`) retient, pour
-chaque action sensible, l'auteur, l'application, la date, l'objet, les valeurs avant et après, et l'origine
-(interface, API, commande, planificateur). Les actions retenues sont :
-
-- le temps : toute saisie, modification ou suppression ;
-- les champs des tickets et des tâches ;
-- les applications clientes (sans leur jeton, jamais écrit) ;
-- les forfaits et leurs seuils franchis ;
-- les synchronisations reçues ou en échec ;
-- les nettoyages.
-
-Les changements d'état ont leur propre historique (`tma_state_transitions`). Les commandes et l'API agent attribuent
-leurs écritures à leur utilisateur (`Support\Auditor::as()`).
+## Nettoyage
 
 **Le nettoyage** (`tma:cleanup`, CDC §18) supprime définitivement, après `cleanup.retention_days` (90) :
 
@@ -303,8 +275,8 @@ leurs écritures à leur utilisateur (`Support\Auditor::as()`).
 - les fichiers dont l'objet n'existe plus ;
 - les fichiers envoyés mais jamais rattachés.
 
-Il ne touche jamais à ce qui a une saisie facturée. `--dry-run` compte sans rien supprimer. Le rapport est journalisé
-et audité, et l'événement `CleanupFinished` est lancé. Il ne tourne seul que si `cleanup.schedule` est activé
+Il ne touche jamais à ce qui a une saisie facturée. `--dry-run` compte sans rien supprimer. Le rapport est journalisé,
+et l'événement `CleanupFinished` est lancé. Il ne tourne seul que si `cleanup.schedule` est activé
 (chaque dimanche à 3 h).
 
 ## Les droits
@@ -320,9 +292,6 @@ Les droits suivent le format de `filament-permission-manager`, sans en dépendre
 - **tâches** : `tma.task.*`, avec `comment`, `note`, `time`, `sync`, la famille « Passages de la tâche »
   (`tma.task.workflow.{mouvement}`) et, avec filament-prism, `ai.orthography`.
 - **applications clientes** : `tma.instance.*`.
-- **forfaits** : `tma.allowance.*`, plus `reset` ;
-- **journal d'audit** : `tma.audit.viewany`.
-- **widget du forfait côté client** : `widgets.allowanceoverview.viewany`.
 
 Les passages normaux d'un ticket ne sont pas des droits : ils suivent le tour, quels que soient les droits. Sans le
 gestionnaire, les actions restent ouvertes à qui voit l'objet, comme dans les autres plugins.
@@ -334,7 +303,7 @@ Elles ne posent aucune question quand les options sont données. `--json` donne 
 ```bash
 php artisan tma:list [--type=tickets|tasks|all] [--state=in_progress,awaiting_requester] [--app=Desapp] [--project=] [--search=] [--mine] [--all] [--json]
 php artisan tma:show DES-0042|T-0007 [--json]
-php artisan tma:log DES-0042 --hours=2 [--date=2026-10-07] [--non-billable] [--json]   (sur un ticket : pas de texte)
+php artisan tma:log DES-0042 --hours=2 [--date=2026-10-07] [--json]   (sur un ticket : pas de texte)
 php artisan tma:log T-0007 --days=0.5 --summary-file=resume.md   (tâche : avec le message qui dit ce qui a été fait)
 php artisan tma:log DES-0042 --minutes=30 --entry=01k…   (sur un message ou une note existants, voir tma:show)
 php artisan tma:comment DES-0042 --body="…" [--note] [--json]

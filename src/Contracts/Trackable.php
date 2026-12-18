@@ -35,6 +35,12 @@ interface Trackable
 
     public function timeEntries(): MorphMany;
 
+    /** L'option « Non facturable » : tout son temps l'est. Elle ne dépend pas de son état. */
+    public function isNonBillable(): bool;
+
+    /** Du temps de la fiche est déjà sur une facture : l'option « Non facturable » ne change plus. */
+    public function hasInvoicedTime(): bool;
+
     public function touchActivity(): void;
 
     /** On peut encore y écrire des messages (les notes, elles, restent toujours possibles). */

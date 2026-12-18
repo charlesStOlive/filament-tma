@@ -15,7 +15,7 @@ est créée **par le Support**, dans un [projet](#modal-tma.projets), pour l'**a
 | --- | --- |
 | Brouillon | en attente de sa publication programmée, **invisible** de l'application cliente |
 | En cours | publiée : l'application cliente la voit et peut y participer |
-| Terminée | achevée ; elle peut être facturée entièrement |
+| Terminée | le travail est achevé |
 | Annulée | abandonnée, avec son historique |
 
 **Publier** fait passer la tâche de Brouillon à En cours et l'envoie à l'application cliente. On peut aussi
@@ -39,10 +39,10 @@ description.
 Un message sur une tâche est **pour information**. Pour attendre une réponse du client, **Poser une question**, à côté
 d'**Envoyer le message** (voir [Poser une question au client](#modal-tma.taches.questions)).
 
-Le Support **modifie** une tâche (titre, description, dates, projet) à tout moment, même terminée : **⋮ ›
-Modifier**. L'échéance, facultative, n'apparaît (à la création comme à la modification) qu'avec **Tout afficher** ;
-cachée, elle ne change pas. Une tâche publiée ne change plus d'application : son projet se choisit parmi ceux de la
-même application.
+Le Support **modifie** une tâche (titre, description, dates, projet,
+[option « Non facturable »](#modal-tma.temps.facturable)) à tout moment, même terminée : **⋮ › Modifier**. L'échéance,
+facultative, n'apparaît (à la création comme à la modification) qu'avec **Tout afficher** ; cachée, elle ne change pas.
+Une tâche publiée ne change plus d'application : son projet se choisit parmi ceux de la même application.
 
 ## La liste
 
@@ -63,7 +63,7 @@ Supprimer**). Une fenêtre prévient de tout ce qui part avec elle :
 - les tickets ouverts depuis elle restent, sans lien.
 
 La suppression ne se défait pas. Une tâche dont du temps est déjà rattaché à une facture ne se supprime pas. Son
-numéro n'est jamais redonné, et le journal d'audit garde la trace de la suppression.
+numéro n'est jamais redonné.
 
 ## Dans l'application cliente
 
@@ -118,6 +118,8 @@ ses tickets. Il entre aussi dans le projet de la tâche (onglet **Tickets** de l
   temps du mois, par exemple « Octobre 2026 (T-0001 Maquettes, T-0002 Export) · 5 h » ; au-delà de cinq tickets ou
   tâches, « et N autres » les montre tous. Au-delà de six mois, les plus anciens sont réunis sous les tickets
   (« 3 mois plus tôt »). **Par mois** revient au mois.
+- Un ticket ou une tâche [non facturable](#modal-tma.temps.facturable) le dit à côté de son nom, et chaque somme donne sa
+  part non facturable : « dont 2 h non facturable ».
 - Le bouton **Copier** (le presse-papiers, à droite) met le tableau montré dans le presse-papiers, **en HTML** (collé
   dans un courriel ou un document, il reste un tableau ; ailleurs, c'est son code) ou **en Markdown** (le code). Par
   mois, la copie reprend tous les tickets et les tâches de chaque ligne, pas seulement les cinq premiers ; par projet,

@@ -154,7 +154,7 @@ class TaskWorkflow
         $instance = Instance::query()->where('uid', $project?->target_instance_uid ?? $attributes['target_instance_uid'] ?? null)->firstOrFail();
 
         $task = ProjectTask::create([
-            ...collect($attributes)->only(['title', 'description', 'starts_on', 'due_on', 'publish_at'])->all(),
+            ...collect($attributes)->only(['title', 'description', 'starts_on', 'due_on', 'publish_at', 'non_billable'])->all(),
             'project_id' => $project?->getKey(),
             'target_instance_uid' => $instance->uid,
             'client_type' => $instance->client_type,
@@ -183,8 +183,7 @@ class TaskWorkflow
      * disparaît aussi chez son client : l'envoi part par la file, comme tout changement (`TaskDeleted`, `QueuePush`).
      * Les tickets ouverts depuis elle restent, sans lien. Refusée si du temps de la tâche est rattaché à une facture.
      *
-     * La suppression est douce (`deleted_at`) : le numéro n'est jamais redonné et l'audit en garde la trace, mais rien
-     * ne la défait dans l'interface.
+     * La suppression est douce (`deleted_at`) : le numéro n'est jamais redonné, mais rien ne la défait dans l'interface.
      */
     public function delete(ProjectTask $task, Context $context): void
     {

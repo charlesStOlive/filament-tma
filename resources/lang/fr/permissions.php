@@ -21,7 +21,4 @@ return [
         'comment' => 'Commenter et répondre',
         'time_report' => 'Voir le suivi des temps (tableau de bord)',
     ],
-    'allowance' => [
-        'reset' => 'Réinitialiser les seuils d’une période',
-    ],
 ];

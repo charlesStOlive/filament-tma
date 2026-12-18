@@ -135,16 +135,6 @@ return [
         'for_information' => 'Pour information',
         'settings' => 'Régler mes notifications',
     ],
-    'allowance' => [
-        'exceeded' => 'dépassé (:threshold %)',
-        'used_up' => 'entièrement consommé',
-        'reached' => 'consommé à :threshold %',
-        'subject' => 'Forfait :label : :what',
-        'greeting' => 'Bonjour,',
-        'line' => 'Le forfait « :label » est :what sur la période :period.',
-        'figures' => 'Alloué : :allocated · consommé : :consumed · restant : :remaining:overage.',
-        'overage' => 'dépassement : :o',
-    ],
     'daily' => [
         'sections' => [
             'yours' => 'Vos demandes qui attendent votre réponse ou votre confirmation',

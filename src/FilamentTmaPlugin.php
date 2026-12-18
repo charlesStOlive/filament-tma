@@ -4,15 +4,12 @@ namespace CharlesStOlive\FilamentTma;
 
 use Carbon\CarbonInterface;
 use CharlesStOlive\FilamentTma\Filament\Pages\MyDay;
-use CharlesStOlive\FilamentTma\Filament\Resources\Allowances\AllowanceResource;
-use CharlesStOlive\FilamentTma\Filament\Resources\Audits\AuditResource;
 use CharlesStOlive\FilamentTma\Filament\Resources\Instances\InstanceResource;
 use CharlesStOlive\FilamentTma\Filament\Resources\Projects\ProjectResource;
 use CharlesStOlive\FilamentTma\Filament\Resources\Tasks\Pages\ViewTask;
 use CharlesStOlive\FilamentTma\Filament\Resources\Tasks\TaskResource;
 use CharlesStOlive\FilamentTma\Filament\Resources\Tickets\Pages\ViewTicket;
 use CharlesStOlive\FilamentTma\Filament\Resources\Tickets\TicketResource;
-use CharlesStOlive\FilamentTma\Filament\Widgets\AllowanceOverview;
 use CharlesStOlive\FilamentTma\Filament\Widgets\MySupportWidget;
 use CharlesStOlive\FilamentTma\Filament\Widgets\TimeReportWidget;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
@@ -121,15 +118,12 @@ class FilamentTmaPlugin implements Plugin
             ProjectResource::class,
             TaskResource::class,
             InstanceResource::class,
-            AllowanceResource::class,
-            AuditResource::class,
         ]);
 
         // « Ma journée » : le temps du Support, jour par jour (maître seulement, voir `MyDay::canAccess()`).
         $panel->pages([MyDay::class]);
 
         $panel->widgets([
-            AllowanceOverview::class,
             MySupportWidget::class,
             TimeReportWidget::class,
         ]);

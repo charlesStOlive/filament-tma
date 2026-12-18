@@ -22,6 +22,7 @@ use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Size;
 use Filament\Support\Enums\TextSize;
+use Filament\Tables\Actions\HeaderActionsPosition;
 use Filament\Tables\Columns\Layout\Split;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -75,7 +76,6 @@ class AgentTimeEntries extends Component implements HasActions, HasSchemas, HasT
                 TextColumn::make('details')->label(__('filament-tma::common.detail'))
                     ->state(fn (array $record): ?string => collect([
                         ($entry = $this->entryOf($record['entry_ulid'])) !== null ? __('filament-tma::common.on_entry', ['entry' => TimeEntryForm::entryLabel($entry, short: true)]) : null,
-                        $record['billable'] ? null : __('filament-tma::common.not_billable'),
                         $record['invoiced'] ? __('filament-tma::common.billed') : null,
                     ])->filter()->implode(' · ') ?: null)
                     ->wrap()->color('gray')->size(TextSize::ExtraSmall),
@@ -91,7 +91,7 @@ class AgentTimeEntries extends Component implements HasActions, HasSchemas, HasT
                         $this->send($action, fn (): array => TimelineActions::logAgentTime($this->subject(), $data));
                         Notification::make()->success()->title(__('filament-tma::common.time_logged_at_support'))->send();
                     }),
-            ])
+            ], position: HeaderActionsPosition::Bottom)
             ->recordActions([
                 Action::make('edit')
                     ->label(__('filament-tma::common.edit'))
@@ -103,7 +103,6 @@ class AgentTimeEntries extends Component implements HasActions, HasSchemas, HasT
                         'worked_on' => $record['worked_on'],
                         ...TimeEntryForm::fill((int) $record['minutes']),
                         'entry_id' => $this->entryOf($record['entry_ulid'])?->getKey(),
-                        'billable' => $record['billable'],
                     ])
                     ->schema(fn (): array => TimeEntryForm::components(fn (): Trackable => $this->subject()))
                     ->action(function (array $record, array $data, Action $action): void {
@@ -112,7 +111,6 @@ class AgentTimeEntries extends Component implements HasActions, HasSchemas, HasT
                         $this->send($action, fn (): array => app(MasterClient::class)->agentChangeTime($this->agent(), $this->subject(), $record['ulid'], [
                             'minutes' => TimeEntryForm::minutes($data),
                             'worked_on' => Carbon::parse($data['worked_on'])->toDateString(),
-                            'billable' => (bool) ($data['billable'] ?? true),
                             'summary' => TimeEntryForm::message($data),
                             'entry_ulid' => $on?->ulid,
                         ]));

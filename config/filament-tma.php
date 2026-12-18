@@ -106,7 +106,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | Les durées sont enregistrées en minutes. Une journée vaut `day_minutes` (7 h par défaut).
-    | display_unit : l'unité des sommes (un projet, la TMA, un forfait, un mois), partout (fiches, widgets, courriels,
+    | display_unit : l'unité des sommes (un projet, la TMA, un mois), partout (fiches, widgets, courriels,
     | bilans, commandes) — `days` (« 2,55 j », d'office), `hours` (« 17,5 h ») ou `minutes` (« 1 050 min »). Le temps
     | d'un ticket, d'une tâche ou d'une saisie s'adapte : en jours dès une journée, en heures en dessous, en minutes
     | jusqu'à 30 min (`Duration::AUTO`). Jours et heures : deux décimales.
@@ -116,25 +116,6 @@ return [
     'time' => [
         'day_minutes' => 420,
         'display_unit' => 'days',
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Forfaits de TMA
-    |--------------------------------------------------------------------------
-    |
-    | thresholds : les seuils (en % du volume) qui déclenchent un événement, une fois par période.
-    | consume : ce qui consomme le forfait — le temps facturable des tickets ; `tasks` y ajoute celui des tâches projet.
-    | block_overage : refuser une saisie facturable qui dépasserait 100 % (sinon, on alerte seulement).
-    | notify : les adresses prévenues à chaque seuil (côté maître).
-    |
-    */
-
-    'allowances' => [
-        'thresholds' => [80, 90, 100, 110],
-        'consume' => ['tickets'],
-        'block_overage' => false,
-        'notify' => array_filter(explode(',', (string) env('TMA_ALLOWANCE_NOTIFY', ''))),
     ],
 
     /*
@@ -298,19 +279,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Audit et nettoyage
+    | Nettoyage
     |--------------------------------------------------------------------------
     |
-    | audit : le journal des actions sensibles (CDC §23), écran « Journal d'audit ».
     | cleanup : `tma:cleanup` supprime définitivement, après `retention_days`, ce qui a été supprimé (tickets, tâches,
     | entrées) et les fichiers envoyés mais jamais rattachés ; jamais ce qui touche une saisie facturée. `schedule`
     | le lance chaque semaine (désactivé par défaut : à lancer d'abord avec --dry-run).
     |
     */
-
-    'audit' => [
-        'enabled' => true,
-    ],
 
     'cleanup' => [
         'retention_days' => 90,

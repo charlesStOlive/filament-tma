@@ -9,8 +9,7 @@ order: 10
 ## Le jour
 
 **Le** : le jour où le travail a été fait. C'est lui qui range la saisie dans son **mois** (et son trimestre) : un
-ticket travaillé de janvier à mars a son temps réparti sur ces trois mois, pour le suivi, les forfaits et la
-facturation.
+ticket travaillé de janvier à mars a son temps réparti sur ces trois mois, pour le suivi et la facturation.
 
 Saisissez une ligne par intervention, au jour où elle a eu lieu, plutôt qu'un total à la fin.
 

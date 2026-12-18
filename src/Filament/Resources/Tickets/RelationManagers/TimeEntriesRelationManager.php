@@ -9,6 +9,7 @@ use CharlesStOlive\FilamentTma\Models\Entry;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\TimeEntry;
 use CharlesStOlive\FilamentTma\Support\Duration;
+use CharlesStOlive\FilamentTma\Support\NonBillable;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
 use CharlesStOlive\FilamentTma\Sync\TimeTotals;
@@ -23,6 +24,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Size;
 use Filament\Support\Enums\TextSize;
+use Filament\Tables\Actions\HeaderActionsPosition;
 use Filament\Tables\Columns\Layout\Split;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
@@ -32,6 +34,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Le temps passé sur un ticket ou une tâche projet, dans le maître, pour qui peut le saisir : les totaux, puis une ligne
  * par intervention, avec son jour (qui la range dans son mois), et au besoin le message ou la note sur lequel elle porte.
+ * L'option « Non facturable » se pose ici, pour tout le temps de la fiche, et se lit à côté de ses totaux.
  * Une saisie rattachée à une facture est verrouillée. Les autres voient les totaux seuls (`HasInfoPane::timeBlock()`). La liste se range dans le volet de droite
  * de la fiche (`HasInfoPane`).
  */
@@ -84,11 +87,11 @@ class TimeEntriesRelationManager extends RelationManager
                 TextColumn::make('details')->label(__('filament-tma::common.detail'))
                     ->state(fn (TimeEntry $record): ?string => collect([
                         $record->entry !== null ? __('filament-tma::common.on_entry', ['entry' => TimeEntryForm::entryLabel($record->entry, short: true)]) : null,
-                        $record->billable ? null : __('filament-tma::common.not_billable'),
                         $record->isInvoiced() ? __('filament-tma::common.billed') : null,
                     ])->filter()->implode(' · ') ?: null)
                     ->wrap()->color('gray')->size(TextSize::ExtraSmall),
             ])
+            // Sous les totaux : le volet est trop étroit pour les mettre à côté.
             ->headerActions([
                 Action::make('logTime')
                     ->label(__('filament-tma::common.log_time'))
@@ -101,7 +104,26 @@ class TimeEntriesRelationManager extends RelationManager
 
                         $this->dispatch(self::TIMELINE_CHANGED);
                     }),
-            ])
+                // L'option vaut pour tout le temps de la fiche, quel que soit son état ; le client voit la mention.
+                Action::make('nonBillable')
+                    ->label(fn (): string => $this->getTicket()->isNonBillable()
+                        ? __('filament-tma::time.billing.make_billable')
+                        : __('filament-tma::time.billing.make_not_billable'))
+                    ->link()
+                    ->color('gray')
+                    ->size(Size::Small)
+                    ->visible(fn (): bool => app(TimeLog::class)->canSetNonBillable($this->getTicket(), Context::current()))
+                    ->requiresConfirmation()
+                    ->modalIcon('heroicon-o-banknotes')
+                    ->modalDescription(fn (): string => $this->getTicket()->isNonBillable()
+                        ? __('filament-tma::time.billing.billable_help')
+                        : __('filament-tma::time.billing.not_billable_help'))
+                    ->action(function (): void {
+                        app(TimeLog::class)->setNonBillable($this->getTicket(), ! $this->getTicket()->isNonBillable(), Context::current());
+
+                        $this->dispatch(self::TIMELINE_CHANGED);
+                    }),
+            ], position: HeaderActionsPosition::Bottom)
             ->recordActions([
                 EditAction::make()
                     ->iconButton()
@@ -135,12 +157,12 @@ class TimeEntriesRelationManager extends RelationManager
     }
 
     /**
-     * Les totaux, sur une ligne : « Cette tâche : 6 h · Tout le projet : 1,71 j » ; « Ce ticket : 2 h ». Un ticket ou une
-     * tâche en `Duration::AUTO`, le projet (une somme) dans l'unité de l'application.
+     * Les totaux, sur une ligne : « Cette tâche : 6 h · Tout le projet : 1,71 j » ; « Ce ticket : 2 h (non facturable) ».
+     * Un ticket ou une tâche en `Duration::AUTO`, le projet (une somme) dans l'unité de l'application.
      */
     public static function totals(Trackable $subject): string
     {
-        $own = Duration::format(TimeTotals::for($subject)['total_minutes'], Duration::AUTO);
+        $own = NonBillable::time(Duration::format(TimeTotals::for($subject)['total_minutes'], Duration::AUTO), $subject->isNonBillable());
 
         if (! $subject instanceof ProjectTask) {
             return __('filament-tma::tickets.time_totals.ticket', ['time' => $own]);

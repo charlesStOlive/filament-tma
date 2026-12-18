@@ -21,7 +21,4 @@ return [
         'comment' => 'Comment and reply',
         'time_report' => 'See time tracking (dashboard)',
     ],
-    'allowance' => [
-        'reset' => 'Reset the thresholds of a period',
-    ],
 ];

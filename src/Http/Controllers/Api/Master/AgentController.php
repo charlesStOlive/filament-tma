@@ -36,7 +36,8 @@ class AgentController
     /**
      * Une saisie de temps, sur le message qui dit ce qui a été fait (`summary` l'écrit ; `internal` : une note), sur
      * un message ou une note qui existe déjà (`entry_ulid`), ou sur la fiche entière. La réponse donne aussi l'état à
-     * recopier (`snapshot`), pour un agent qui saisit son temps depuis une application cliente.
+     * recopier (`snapshot`), pour un agent qui saisit son temps depuis une application cliente. Un `billable` reçu (une
+     * application d'avant l'option « Non facturable » de la fiche) est ignoré.
      */
     public function time(Request $request, string $ref): JsonResponse
     {
@@ -45,13 +46,12 @@ class AgentController
             'worked_on' => ['nullable', 'date'],
             'summary' => ['nullable', 'string', 'max:500000'],
             'entry_ulid' => ['nullable', 'string', 'max:26'],
-            'billable' => ['boolean'],
             'internal' => ['boolean'],
         ]);
 
         return $this->respond(function () use ($request, $ref, $data): array {
             $backend = $this->backend($request);
-            $result = $backend->logTime($ref, $data['minutes'], $data['worked_on'] ?? null, $data['summary'] ?? null, $data['billable'] ?? true, $data['internal'] ?? false, $data['entry_ulid'] ?? null);
+            $result = $backend->logTime($ref, $data['minutes'], $data['worked_on'] ?? null, $data['summary'] ?? null, $data['internal'] ?? false, $data['entry_ulid'] ?? null);
 
             return [...$result, 'snapshot' => Payload::snapshot($backend->find($ref))];
         }, 201);
@@ -64,7 +64,7 @@ class AgentController
     }
 
     /**
-     * Une saisie de temps modifiée (`minutes`, `worked_on`, `billable`, `entry_ulid`, `summary`) ou supprimée
+     * Une saisie de temps modifiée (`minutes`, `worked_on`, `entry_ulid`, `summary`) ou supprimée
      * (`delete`) ; la réponse donne l'état à recopier. Une saisie facturée ne bouge plus (422).
      */
     public function changeTime(Request $request, string $ref, string $ulid): JsonResponse
@@ -72,7 +72,6 @@ class AgentController
         $data = $request->validate([
             'minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
             'worked_on' => ['nullable', 'date'],
-            'billable' => ['boolean'],
             'entry_ulid' => ['nullable', 'string', 'max:26'],
             'summary' => ['nullable', 'string', 'max:500000'],
             'delete' => ['boolean'],
