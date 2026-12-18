@@ -62,7 +62,8 @@ ouvrir chaque fiche :
   (pas de jour à venir) ;
 - la liste : les **tickets de TMA et les tâches projet ouverts ce jour-là**, que ce soit votre tour ou non (la colonne
   « En attente de » le dit), ceux **clos, annulés ou terminés le jour même**, et ceux où **vous avez saisi du temps**
-  ce jour-là, quel que soit leur état ; un clic sur une ligne ouvre sa fiche ;
+  ce jour-là, quel que soit leur état ; un clic sur une ligne ouvre sa fiche. Une tâche créée après coup y est dès son
+  **début** : donnez-lui la date où le travail a commencé, et vous la retrouvez ces jours-là ;
 - sur chaque ligne : **Ce jour** (votre temps ce jour-là) et **Total** (le temps de tous, depuis le début) ;
 - **Temps** ouvre la fenêtre de saisie, la même que sur la fiche (raccourcis 10 min… ½ j, 1 j ; jours, heures,
   minutes ; message ou note), réglée sur le jour montré ;

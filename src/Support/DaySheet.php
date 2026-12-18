@@ -17,6 +17,7 @@ use Illuminate\Support\Collection;
  * de la personne) et son temps total (de tous) ; en bas, le temps de la personne ce jour-là et dans le mois.
  *
  * Ouvert un jour donné : arrivé chez le Support (créé) au plus tard ce jour-là, et pas encore terminé au début du jour.
+ * Une tâche compte aussi dès son début (`starts_on`) : créée après coup, elle se trouve aux jours où elle a commencé.
  * Un brouillon du Support compte : c'est du travail en cours. Les jours se lisent dans le fuseau de la personne.
  */
 final class DaySheet
@@ -64,7 +65,7 @@ final class DaySheet
             ->with(['project', 'requester', 'assignee'])
             ->get();
 
-        $tasks = $this->openOnDay(ProjectTask::query(), 'target_instance_uid', self::TASK_ENDS, ['done_at', 'cancelled_at'], $withTime(new ProjectTask))
+        $tasks = $this->openOnDay(ProjectTask::query(), 'target_instance_uid', self::TASK_ENDS, ['done_at', 'cancelled_at'], $withTime(new ProjectTask), 'starts_on')
             ->with('project')
             ->get();
 
@@ -96,8 +97,9 @@ final class DaySheet
      * @param  array<int, string>  $ends  les états finaux
      * @param  array<int, string>  $endedAt  les colonnes qui datent la fin
      * @param  array<int, int>  $ids
+     * @param  string|null  $startsOn  la colonne du début saisi, s'il y en a une : il compte quand il précède la création
      */
-    private function openOnDay(Builder $query, string $instanceColumn, array $ends, array $endedAt, array $ids): Builder
+    private function openOnDay(Builder $query, string $instanceColumn, array $ends, array $endedAt, array $ids, ?string $startsOn = null): Builder
     {
         [$start, $end] = $this->bounds();
 
@@ -105,7 +107,9 @@ final class DaySheet
             ->when($this->instances !== [], fn (Builder $q): Builder => $q->whereIn($instanceColumn, $this->instances))
             ->where(fn (Builder $q): Builder => $q
                 ->where(fn (Builder $q): Builder => $q
-                    ->where('created_at', '<=', $end)
+                    ->where(fn (Builder $q): Builder => $q
+                        ->where('created_at', '<=', $end)
+                        ->when($startsOn !== null, fn (Builder $q): Builder => $q->orWhere($startsOn, '<=', $this->day->toDateString())))
                     ->where(function (Builder $q) use ($ends, $endedAt, $start): void {
                         $q->whereNotIn('state', $ends);
 
