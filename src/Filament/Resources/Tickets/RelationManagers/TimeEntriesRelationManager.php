@@ -97,15 +97,7 @@ class TimeEntriesRelationManager extends RelationManager
                     ->schema(fn (Schema $schema) => $this->form($schema))
                     ->visible(fn (): bool => app(TimeLog::class)->canLog($this->getTicket(), Context::current()))
                     ->action(function (array $data): void {
-                        $ticket = $this->getTicket();
-                        $message = TimeEntryForm::message($data);
-                        $minutes = TimeEntryForm::minutes($data);
-                        $billable = (bool) ($data['billable'] ?? true);
-
-                        $message !== null
-                            ? app(TimeLog::class)->addWithMessage($ticket, $minutes, $data['worked_on'], $message, Context::current(), $billable)
-                            : app(TimeLog::class)->add($ticket, $minutes, $data['worked_on'], Context::current(), $billable,
-                                filled($data['entry_id'] ?? null) ? $ticket->entries()->find($data['entry_id']) : null);
+                        TimeEntryForm::save($this->getTicket(), $data);
 
                         $this->dispatch(self::TIMELINE_CHANGED);
                     }),

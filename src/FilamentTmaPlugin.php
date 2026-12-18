@@ -3,6 +3,7 @@
 namespace CharlesStOlive\FilamentTma;
 
 use Carbon\CarbonInterface;
+use CharlesStOlive\FilamentTma\Filament\Pages\MyDay;
 use CharlesStOlive\FilamentTma\Filament\Resources\Allowances\AllowanceResource;
 use CharlesStOlive\FilamentTma\Filament\Resources\Audits\AuditResource;
 use CharlesStOlive\FilamentTma\Filament\Resources\Instances\InstanceResource;
@@ -123,6 +124,9 @@ class FilamentTmaPlugin implements Plugin
             AllowanceResource::class,
             AuditResource::class,
         ]);
+
+        // « Ma journée » : le temps du Support, jour par jour (maître seulement, voir `MyDay::canAccess()`).
+        $panel->pages([MyDay::class]);
 
         $panel->widgets([
             AllowanceOverview::class,

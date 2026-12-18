@@ -50,6 +50,27 @@ Une intervention = une ligne. Un ticket ouvert de janvier à mars a donc son tem
 
 Le temps se saisit aussi sur un ticket terminé : on reporte souvent une intervention après coup.
 
+## Ma journée (Support)
+
+Chez le Support, **Support › Ma journée** montre une journée de travail, pour saisir son temps au fil de la journée sans
+ouvrir chaque fiche :
+
+- en haut, le **jour** : ‹ et › pour la veille et le lendemain, **Aujourd'hui**, ou le calendrier pour en choisir un
+  (pas de jour à venir) ;
+- la liste : les **tickets de TMA et les tâches projet ouverts ce jour-là**, que ce soit votre tour ou non (la colonne
+  « En attente de » le dit), ceux **clos, annulés ou terminés le jour même**, et ceux où **vous avez saisi du temps**
+  ce jour-là, quel que soit leur état ; un clic sur une ligne ouvre sa fiche ;
+- sur chaque ligne : **Ce jour** (votre temps ce jour-là) et **Total** (le temps de tous, depuis le début) ;
+- **Temps** ouvre la fenêtre de saisie, la même que sur la fiche (raccourcis 10 min… ½ j, 1 j ; jours, heures,
+  minutes ; message ou note ; facturable), réglée sur le jour montré ;
+- l'**œil barré** masque une ligne qui ne vous intéresse pas, **le temps de la session** (jusqu'à la déconnexion) ;
+  « N masquées » les montre pour les réafficher. Une ligne masquée revient d'elle-même les jours où vous y avez saisi du
+  temps ;
+- le filtre **Application** ne garde que les applications clientes choisies (EDM…), et s'en souvient ;
+- en bas : **le total du jour** (en heures) et, à côté, **celui du mois** du jour montré.
+
+Les totaux du bas et la colonne « Ce jour » ne comptent que **votre** temps ; « Total », celui de tout le Support.
+
 ## Modifier ou supprimer
 
 Tant qu'une saisie n'est pas **rattachée à une facture**, elle se modifie et se supprime. Une fois rattachée, elle

@@ -5,12 +5,14 @@ namespace CharlesStOlive\FilamentTma\Filament\Resources\Tickets\Schemas;
 use CharlesStOlive\FilamentTma\Contracts\Trackable;
 use CharlesStOlive\FilamentTma\Enums\EntryType;
 use CharlesStOlive\FilamentTma\Models\Entry;
+use CharlesStOlive\FilamentTma\Models\TimeEntry;
 use CharlesStOlive\FilamentTma\Support\Dates;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Help;
 use CharlesStOlive\FilamentTma\Support\Html;
 use CharlesStOlive\FilamentTma\Workflow\Context;
 use CharlesStOlive\FilamentTma\Workflow\Timeline;
+use CharlesStOlive\FilamentTma\Workflow\TimeLog;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -157,6 +159,22 @@ final class TimeEntryForm
             ->suffix($suffix)
             ->placeholder('0')
             ->live(onBlur: true);
+    }
+
+    /**
+     * Enregistre une saisie faite avec ce formulaire, par la personne connectée (le volet « Temps passé » d'une fiche,
+     * la page « Ma journée ») : avec le nouveau message écrit, sinon sur le message ou la note choisis, ou sur la fiche.
+     */
+    public static function save(Trackable $subject, array $data): TimeEntry
+    {
+        $message = self::message($data);
+        $minutes = self::minutes($data);
+        $billable = (bool) ($data['billable'] ?? true);
+
+        return $message !== null
+            ? app(TimeLog::class)->addWithMessage($subject, $minutes, $data['worked_on'], $message, Context::current(), $billable)
+            : app(TimeLog::class)->add($subject, $minutes, $data['worked_on'], Context::current(), $billable,
+                filled($data['entry_id'] ?? null) ? $subject->entries()->find($data['entry_id']) : null);
     }
 
     /** Le nouveau message à écrire avec le temps, s'il y en a un (pas de message choisi, et un texte). */
