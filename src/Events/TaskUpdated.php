@@ -10,5 +10,6 @@ class TaskUpdated
 {
     use Dispatchable;
 
-    public function __construct(public ProjectTask $task, public ?Context $context = null) {}
+    /** @param  array<int, string>  $fields  les champs changés */
+    public function __construct(public ProjectTask $task, public ?Context $context = null, public array $fields = []) {}
 }

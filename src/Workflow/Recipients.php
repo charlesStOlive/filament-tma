@@ -8,6 +8,7 @@ use CharlesStOlive\FilamentTma\Events\RecipientsChanged;
 use CharlesStOlive\FilamentTma\Models\Actor;
 use CharlesStOlive\FilamentTma\Models\Recipient;
 use CharlesStOlive\FilamentTma\Support\Addressables;
+use CharlesStOlive\FilamentTma\Support\HostedClients;
 use CharlesStOlive\FilamentTma\Support\Notifier;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\Viewpoint;
@@ -94,14 +95,18 @@ final class Recipients
     }
 
     /**
-     * Les destinataires d'ici (qui ont un compte), avec leur rôle.
+     * Les destinataires qui ont un compte ici, avec leur rôle : ceux d'ici, et ceux d'un client hébergé. Un brouillon ne
+     * se dit qu'à ceux du côté qui l'écrit, comme entre deux applications.
      *
      * @return Collection<int, array{user: Authenticatable, actor: Actor, role: RecipientRole}>
      */
     public function local(Trackable $subject): Collection
     {
+        $draftOf = ! $subject->isShared() && HostedClients::isHosted($subject->clientInstanceUid()) ? $subject->createdBy?->instance_uid : null;
+
         return $subject->recipients()->with('actor.user')->get()
-            ->filter(fn (Recipient $r): bool => $r->actor?->isLocal() && $r->actor->user !== null && ! Addressables::isGateway($r->actor))
+            ->filter(fn (Recipient $r): bool => $r->actor?->userHere() !== null && ! Addressables::isGateway($r->actor)
+                && ($draftOf === null || $r->actor->instance_uid === $draftOf))
             ->map(fn (Recipient $r): array => ['user' => $r->actor->user, 'actor' => $r->actor, 'role' => $r->role])
             ->values();
     }

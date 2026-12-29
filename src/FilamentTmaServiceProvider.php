@@ -126,7 +126,10 @@ class FilamentTmaServiceProvider extends PackageServiceProvider
         // Le temps passé d'un membre du Support, dans le volet d'une fiche (`HasInfoPane::timeBlock()`).
         Livewire::component('filament-tma.agent-time-entries', AgentTimeEntries::class);
 
-        Event::listen([TicketTransitioned::class, TaskTransitioned::class, EntryAdded::class, SnapshotMirrored::class], NotifyFollowers::class);
+        Event::listen([
+            TicketTransitioned::class, TaskTransitioned::class, EntryAdded::class, SnapshotMirrored::class,
+            EntryChanged::class, TaskUpdated::class, TimeEntryChanged::class,
+        ], NotifyFollowers::class);
         Event::listen([
             TicketTransitioned::class, TaskTransitioned::class, EntryAdded::class, EntryChanged::class,
             TicketUpdated::class, TaskUpdated::class, TaskDeleted::class, AutoCloseWarned::class, TimeEntryChanged::class,

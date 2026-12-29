@@ -7,6 +7,8 @@ use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Notifications\Concerns\GroupsNotices;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\MailBrand;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
+use CharlesStOlive\FilamentTma\Sync\TimeTotals;
 use CharlesStOlive\FilamentTma\Workflow\Questions;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -42,7 +44,7 @@ class WeeklyDigest extends Notification implements ShouldQueue
         $user = $notifiable instanceof Authenticatable ? $notifiable : null;
         [$own, $copies] = self::splitCopies($this->pending);
         $asked = Questions::openFor($user)->countBy('subject_id');
-        $describe = fn (array $group): array => [...$group, 'facts' => $this->facts($group['subject'], $user, (int) ($asked[$group['subject']?->getKey()] ?? 0))];
+        $describe = fn (array $group): array => [...$group, 'facts' => Viewpoint::as($user, fn (): array => $this->facts($group['subject'], $user, (int) ($asked[$group['subject']?->getKey()] ?? 0)))];
 
         $projects = collect(self::groups($own))
             ->map($describe)
@@ -78,7 +80,7 @@ class WeeklyDigest extends Notification implements ShouldQueue
         return array_filter([
             __('filament-tma::common.state') => $task->state->getLabel(),
             __('filament-tma::notifications.weekly.due') => $task->due_on?->format('d/m/Y'),
-            __('filament-tma::common.time_spent') => (int) $task->time_total_minutes > 0 ? Duration::format((int) $task->time_total_minutes, Duration::AUTO) : null,
+            __('filament-tma::common.time_spent') => ($minutes = TimeTotals::for($task)['total_minutes']) > 0 ? Duration::format($minutes, Duration::AUTO) : null,
             __('filament-tma::notifications.weekly.your_turn') => $questions > 0 ? trans_choice('filament-tma::notifications.weekly.question_count', $questions, ['n' => $questions]) : null,
         ], fn (?string $value): bool => filled($value));
     }

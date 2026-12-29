@@ -44,7 +44,8 @@ final class DigestSender
         }
 
         $users->each(function (Authenticatable $user) use ($dryRun, $report, $weekly, $scope, &$recipients, &$notices): void {
-            if (! ($weekly ? NoticeChannels::weekly($user) : NoticeChannels::digest($user))) {
+            // Ni à qui ne le veut pas, ni à un compte de client fermé.
+            if (HostedClients::uidFor($user) === '' || ! ($weekly ? NoticeChannels::weekly($user) : NoticeChannels::digest($user))) {
                 if (! $dryRun) {
                     $scope(Notice::query()->pending()->for($user))->update(['mode' => NoticeMode::Skipped->value, 'sent_at' => now()]);
                 }
@@ -52,7 +53,7 @@ final class DigestSender
                 return;
             }
 
-            $sections = $weekly ? [] : Digest::for($user);
+            $sections = $weekly ? [] : Viewpoint::as($user, fn (): array => Digest::for($user));
             $pending = $scope(Notice::query()->pending()->for($user))->with('subject')->orderBy('id')->get();
             // Une question du Support encore ouverte est dans « À faire », avec son texte (`Digest`) ; répondue ou
             // retirée, il n'y a plus rien à en dire. Ses notifications sont seulement marquées envoyées.

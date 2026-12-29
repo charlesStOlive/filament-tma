@@ -10,6 +10,7 @@ use CharlesStOlive\FilamentTma\Models\Entry;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\Recipient;
 use CharlesStOlive\FilamentTma\Support\Addressables;
+use CharlesStOlive\FilamentTma\Support\HostedClients;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -163,17 +164,20 @@ final class Questions
     }
 
     /**
-     * Les personnes d'ici à qui elle est posée (application cliente).
+     * Les personnes à qui elle est posée, qui ont un compte ici (application cliente, client hébergé).
      *
      * @return Collection<int, Authenticatable>
      */
     public static function addressees(Entry $question): Collection
     {
-        if (! Tma::isHere($question->subject?->clientInstanceUid())) {
+        $uid = $question->subject?->clientInstanceUid();
+
+        if (! Tma::isHere($uid) && ! HostedClients::isHosted($uid)) {
             return collect();
         }
 
-        return Tma::userModel()::query()->whereKey(self::to($question))->get();
+        return Tma::userModel()::query()->whereKey(self::to($question))->get()
+            ->filter(fn (Authenticatable $user): bool => Tma::isHere($uid) || HostedClients::uidFor($user) === $uid)->values();
     }
 
     /**

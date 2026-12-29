@@ -35,6 +35,44 @@ final class Viewpoint
         self::$hosted = $resolver;
     }
 
+    /** @var array{0: ?Authenticatable}|null la personne au nom de qui on lit, à la place de celle de la requête (`as()`) */
+    private static ?array $reader = null;
+
+    /**
+     * Du point de vue de quelqu'un d'autre que la personne de la requête : ce qu'on écrit à une personne se dit avec ses
+     * mots à elle, même si c'est l'autre partie, ou la file, qui l'envoie. Sans personne : l'installation elle-même.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
+    public static function as(?Authenticatable $reader, Closure $callback): mixed
+    {
+        $leave = self::enter($reader);
+
+        try {
+            return $callback();
+        } finally {
+            $leave();
+        }
+    }
+
+    /**
+     * Prend le point de vue de quelqu'un, et rend de quoi le quitter : pour une boucle, sinon `as()`.
+     *
+     * @return Closure(): void
+     */
+    public static function enter(?Authenticatable $reader): Closure
+    {
+        $previous = self::$reader;
+        self::$reader = [$reader];
+
+        return function () use ($previous): void {
+            self::$reader = $previous;
+        };
+    }
+
     /** Le Support regarde. Sans utilisateur donné, celui de la requête ; sans personne (file, planificateur), le Support. */
     public static function isSupport(?Authenticatable $user = null): bool
     {
@@ -64,7 +102,7 @@ final class Viewpoint
      */
     public static function mayWrite(?Authenticatable $user = null): bool
     {
-        $user ??= auth()->user();
+        $user ??= self::reader();
 
         return self::hostedUid($user) === null || filled(self::accountUid($user));
     }
@@ -75,13 +113,18 @@ final class Viewpoint
      */
     public static function hostedUid(?Authenticatable $user = null): ?string
     {
-        $user ??= auth()->user();
+        $user ??= self::reader();
 
         if ($user === null || ! Tma::isMaster()) {
             return null;
         }
 
         return self::accountUid($user) ?? HostedPanel::observedUid($user);
+    }
+
+    private static function reader(): ?Authenticatable
+    {
+        return self::$reader === null ? auth()->user() : self::$reader[0];
     }
 
     /** Le client du compte de cette personne, sans compter celui qu'elle regarde. */

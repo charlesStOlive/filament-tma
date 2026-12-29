@@ -20,7 +20,8 @@ use Illuminate\Support\Carbon;
  * - dans le maître, une tâche en cours sans activité depuis (aucun message, note ou temps) : une tâche ne change
  *   d'état qu'à sa publication et à sa fin.
  *
- * Chacun ne prévient que ses propres utilisateurs : le maître son intervenant, le client son demandeur.
+ * Chacun ne prévient que ses propres utilisateurs : le maître son intervenant (et le demandeur d'un client hébergé), le
+ * client son demandeur.
  */
 final class StaleReminders
 {

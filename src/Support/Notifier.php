@@ -20,6 +20,7 @@ use CharlesStOlive\FilamentTma\States\Ticket\AwaitingRequester;
 use CharlesStOlive\FilamentTma\States\Ticket\PendingValidation;
 use CharlesStOlive\FilamentTma\States\Ticket\Submitted;
 use CharlesStOlive\FilamentTma\States\Ticket\TicketState;
+use CharlesStOlive\FilamentTma\Sync\TimeTotals;
 use CharlesStOlive\FilamentTma\Workflow\Questions;
 use CharlesStOlive\FilamentTma\Workflow\Recipients;
 use CharlesStOlive\FilamentTma\Workflow\TaskWorkflow;
@@ -46,6 +47,9 @@ use Illuminate\Support\Str;
  * workflow (`Listeners\NotifyFollowers`), ce qui arrive de l'autre application par l'état recopié
  * (`Events\SnapshotMirrored`, `Sync\Mirror`). Une même chose n'est dite qu'une fois à une personne (`Notice::$key`), et
  * jamais à son auteur.
+ *
+ * Un client hébergé (docs/ESPACE-EXT.md) a ses personnes ici, avec le Support : chacun est alors prévenu comme il le
+ * serait dans son application, et avec ses mots (`each()`).
  */
 final class Notifier
 {
@@ -114,16 +118,18 @@ final class Notifier
         $side = rescue(fn (): ?Side => TicketState::make($transition->to_state, $subject)->inHandsOf(), null, false);
         $requesterSide = self::requesterSide($subject);
         // Le Support ouvre un ticket pour le client : chez le client, il attend ses destinataires.
-        $opened = in_array($move, ['publish', 'auto-publish'], true) && Tma::isClient() && $subject->opening !== TicketOpening::Notice;
+        $opens = in_array($move, ['publish', 'auto-publish'], true) && $subject->opening !== TicketOpening::Notice;
         // Une demande qui arrive, ou un ticket ouvert pour soi : on cite ce qui est demandé.
         $excerpt = in_array($move, ['transmit', 'publish', 'auto-publish'], true)
             ? self::excerpt($subject->description)
             : self::transitionExcerpt($subject, $transition);
 
-        foreach (app(Recipients::class)->local($subject) as ['user' => $user, 'role' => $role]) {
+        foreach (self::each(app(Recipients::class)->local($subject)) as ['user' => $user, 'role' => $role]) {
             if ($transition->actor?->isUser($user)) {
                 continue;
             }
+
+            $opened = $opens && Viewpoint::isClient($user);
 
             $holds = match ($side) {
                 Side::Requester => $requesterSide->has((string) $user->getAuthIdentifier()),
@@ -169,16 +175,15 @@ final class Notifier
         }
 
         $author = $entry->author;
-        $who = self::who($author);
         $key = "entry:{$entry->ulid}";
         $excerpt = self::excerpt($entry->body);
 
         // Une relance, faite à la main : à qui a la main, toujours par courriel.
         if (! empty($entry->meta['reminder'])) {
-            foreach (self::holders($subject) as $user) {
+            foreach (self::each(self::holders($subject)) as $user) {
                 if (! $author?->isUser($user)) {
                     self::send($user, NoticeEvent::Reminder, $subject, $key, [
-                        'line' => __('filament-tma::notifications.remind.line', ['who' => $who]),
+                        'line' => __('filament-tma::notifications.remind.line', ['who' => self::who($author)]),
                         'headline' => __('filament-tma::notifications.remind.title'),
                         'excerpt' => $excerpt,
                         ...self::expectedNow($subject, $user),
@@ -189,13 +194,12 @@ final class Notifier
             return;
         }
 
-        $line = $entry->isNote()
-            ? __('filament-tma::notifications.entry.note', ['who' => $who])
-            : __('filament-tma::notifications.entry.message', ['who' => $who]);
-
-        foreach (app(Recipients::class)->local($subject) as ['user' => $user, 'role' => $role]) {
+        foreach (self::each(app(Recipients::class)->local($subject)) as ['user' => $user, 'role' => $role]) {
             if (! $author?->isUser($user)) {
-                self::send($user, $entry->isNote() ? NoticeEvent::Note : NoticeEvent::Message, $subject, $key, ['line' => $line, 'excerpt' => $excerpt], $role, NoticeTone::Info);
+                self::send($user, $entry->isNote() ? NoticeEvent::Note : NoticeEvent::Message, $subject, $key, [
+                    'line' => __($entry->isNote() ? 'filament-tma::notifications.entry.note' : 'filament-tma::notifications.entry.message', ['who' => self::who($author)]),
+                    'excerpt' => $excerpt,
+                ], $role, NoticeTone::Info);
             }
         }
     }
@@ -208,11 +212,16 @@ final class Notifier
      */
     public static function recipientsAdded(Trackable $subject, array $actorIds, ?Actor $by = null): void
     {
-        if (self::$muted || $actorIds === [] || ($subject instanceof ProjectTask && Tma::isMaster())) {
+        if (self::$muted || $actorIds === []) {
             return;
         }
 
-        foreach (app(Recipients::class)->local($subject) as ['user' => $user, 'actor' => $actor, 'role' => $role]) {
+        foreach (self::each(app(Recipients::class)->local($subject)) as ['user' => $user, 'actor' => $actor, 'role' => $role]) {
+            // Une tâche est le travail du Support : il ne se prévient pas lui-même.
+            if ($subject instanceof ProjectTask && Viewpoint::isSupport($user)) {
+                continue;
+            }
+
             // Un secondaire le voit à sa place dans le bilan (« En copie ») : inutile de le lui dire.
             if (! in_array((int) $actor->getKey(), $actorIds, true) || $by?->isUser($user) || $role === RecipientRole::Secondary) {
                 continue;
@@ -225,14 +234,14 @@ final class Notifier
     }
 
     /**
-     * Client : une tâche recopiée du maître a changé sans passage ni message (le Support l'a modifiée, ou du temps y a
-     * été saisi). Ses destinataires l'apprennent dans la cloche et le bilan de la semaine.
+     * Client : une tâche a changé sans passage ni message (le Support l'a modifiée, ou du temps y a été saisi), recopiée du
+     * maître, ou ici pour un client hébergé (`$key` dit alors de quel changement il s'agit). Ses destinataires l'apprennent dans la cloche et le bilan de la semaine.
      *
      * @param  array<int, string>  $fields  les champs changés (`title`, `description`, `starts_on`, `due_on`, `project_id`)
      */
-    public static function taskChanged(ProjectTask $task, array $fields, ?int $minutesBefore = null): void
+    public static function taskChanged(ProjectTask $task, array $fields, ?int $minutesBefore = null, ?string $key = null): void
     {
-        if (self::$muted || Tma::isMaster() || $task->trashed() || $task->published_at === null) {
+        if (self::$muted || ! self::reachesClient($task) || $task->trashed() || $task->published_at === null) {
             return;
         }
 
@@ -242,7 +251,7 @@ final class Notifier
             $lines[] = __('filament-tma::notifications.task.changed', ['fields' => implode(', ', array_map(fn (string $field): string => in_array($field, self::TASK_FIELDS, true) ? __("filament-tma::notifications.task_fields.{$field}") : $field, $fields))]);
         }
 
-        $minutes = (int) $task->time_total_minutes;
+        $minutes = TimeTotals::for($task)['total_minutes'];
 
         if ($minutesBefore !== null && $minutes !== $minutesBefore) {
             $lines[] = $minutes > $minutesBefore
@@ -254,8 +263,8 @@ final class Notifier
             return;
         }
 
-        foreach (app(Recipients::class)->local($task) as ['user' => $user, 'role' => $role]) {
-            self::send($user, NoticeEvent::Task, $task, "task-changed:{$task->getKey()}:{$task->sync_version}", ['line' => implode(' ', $lines)], $role, NoticeTone::Info);
+        foreach (self::clients($task) as ['user' => $user, 'role' => $role]) {
+            self::send($user, NoticeEvent::Task, $task, 'task-changed:'.($key ?? "{$task->getKey()}:{$task->sync_version}"), ['line' => implode(' ', $lines)], $role, NoticeTone::Info);
         }
     }
 
@@ -269,7 +278,7 @@ final class Notifier
             return;
         }
 
-        foreach (self::requesterSide($ticket) as $user) {
+        foreach (self::each(self::requesterSide($ticket)) as $user) {
             $date = Dates::format($closesOn, 'd/m/Y', $user);
 
             self::send($user, NoticeEvent::AutoCloseWarning, $ticket, 'auto-close-warning:'.$ticket->getKey().':'.($ticket->auto_close_warned_at?->getTimestamp() ?? now()->getTimestamp()), [
@@ -302,7 +311,7 @@ final class Notifier
         };
         $sent = 0;
 
-        foreach (self::holders($subject) as $user) {
+        foreach (self::each(self::holders($subject)) as $user) {
             $recent = Notice::query()->for($user)
                 ->where('event', NoticeEvent::Stale->value)
                 ->where('subject_type', $subject->getMorphClass())->where('subject_id', $subject->getKey())
@@ -344,7 +353,8 @@ final class Notifier
             Side::Requester => self::requesterSide($subject),
             Side::Handler => match (true) {
                 $subject->assignee !== null => self::keyed(collect([self::localUser($subject->assignee)])),
-                $subject->state instanceof Submitted && $subject->isHandledHere() => self::mayTakeCharge(),
+                // Dit par l'installation : c'est peut-être le client qui relance.
+                $subject->state instanceof Submitted && Viewpoint::as(null, fn (): bool => $subject->isHandledHere()) => self::mayTakeCharge(),
                 default => collect(),
             },
             default => collect(),
@@ -361,15 +371,14 @@ final class Notifier
         return self::keyed(collect([self::localUser($ticket->requester)]));
     }
 
-    /** Client : un passage de tâche fait par le Support. Dans le maître, rien : c'est le Support qui les fait. */
+    /** Client : un passage de tâche fait par le Support. Le Support, lui, n'en apprend rien : c'est lui qui les fait. */
     private static function taskTransition(ProjectTask $task, StateTransition $transition): void
     {
-        if (Tma::isMaster()) {
+        if (! self::reachesClient($task)) {
             return;
         }
 
-        $who = self::who($transition->actor);
-        $line = match ($transition->move) {
+        $line = fn (string $who): string => match ($transition->move) {
             // La tâche est le travail du Support : le client la suit, il n'a rien à en faire.
             'publish', 'auto-publish' => $task->project_id !== null ? __('filament-tma::notifications.task.added_to_project') : __('filament-tma::notifications.task.opened'),
             'complete' => __('filament-tma::notifications.task.completed', ['who' => $who]),
@@ -378,9 +387,9 @@ final class Notifier
             default => __('filament-tma::notifications.task.moved', ['who' => $who, 'move' => rescue(fn (): string => app(TaskWorkflow::class)->move($transition->move)->labelFor($task), $transition->move, false)]),
         };
 
-        foreach (app(Recipients::class)->local($task) as ['user' => $user, 'role' => $role]) {
+        foreach (self::clients($task) as ['user' => $user, 'role' => $role]) {
             if (! $transition->actor?->isUser($user)) {
-                self::send($user, NoticeEvent::Task, $task, "transition:{$transition->ulid}", ['line' => $line, 'excerpt' => self::transitionExcerpt($task, $transition)], $role, NoticeTone::Info);
+                self::send($user, NoticeEvent::Task, $task, "transition:{$transition->ulid}", ['line' => $line(self::who($transition->actor)), 'excerpt' => self::transitionExcerpt($task, $transition)], $role, NoticeTone::Info);
             }
         }
     }
@@ -392,18 +401,18 @@ final class Notifier
     private static function taskEntry(ProjectTask $task, Entry $entry): void
     {
         $author = $entry->author;
-        $who = self::who($author);
         $key = "entry:{$entry->ulid}";
         $excerpt = self::excerpt($entry->body);
 
-        if (Tma::isMaster()) {
-            if ($author === null || $author->isLocal()) {
-                return;
-            }
-
+        if (Tma::isMaster() && $author !== null && ! $author->isLocal()) {
             $answers = ! $entry->isNote() && $entry->parent?->isQuestion();
 
-            foreach (app(Recipients::class)->local($task) as ['user' => $user, 'role' => $role]) {
+            foreach (self::each(app(Recipients::class)->local($task)) as ['user' => $user, 'role' => $role]) {
+                if (! Viewpoint::isSupport($user)) {
+                    continue;
+                }
+
+                $who = self::who($author);
                 self::send($user, $entry->isNote() ? NoticeEvent::Note : NoticeEvent::Message, $task, $key, [
                     'line' => match (true) {
                         $entry->isNote() => __('filament-tma::notifications.task.note', ['who' => $who]),
@@ -418,7 +427,9 @@ final class Notifier
                     'button' => __('filament-tma::notifications.open_task'),
                 ], $role, NoticeTone::Action);
             }
+        }
 
+        if (! self::reachesClient($task)) {
             return;
         }
 
@@ -429,7 +440,7 @@ final class Notifier
         }
 
         $informed = ! empty($entry->meta['notify']);
-        $line = match (true) {
+        $line = fn (string $who): string => match (true) {
             $informed => __('filament-tma::notifications.task.informs', ['who' => $who]),
             $entry->isNote() => __('filament-tma::notifications.entry.note', ['who' => $who]),
             $entry->parent?->isQuestion() && $author?->instance_uid === $task->clientInstanceUid() => __('filament-tma::notifications.task.answered_question', ['who' => $who]),
@@ -437,10 +448,10 @@ final class Notifier
             default => __('filament-tma::notifications.entry.message', ['who' => $who]),
         };
 
-        foreach (app(Recipients::class)->local($task) as ['user' => $user, 'role' => $role]) {
+        foreach (self::clients($task) as ['user' => $user, 'role' => $role]) {
             if (! $author?->isUser($user)) {
                 self::send($user, $entry->isNote() ? NoticeEvent::Note : NoticeEvent::Message, $task, $key, [
-                    'line' => $line,
+                    'line' => $line(self::who($author)),
                     'excerpt' => $informed ? null : $excerpt,
                     'message' => $informed ? Html::toText($entry->body) : null,
                     'headline' => $informed ? __('filament-tma::notifications.task.informs_title') : null,
@@ -455,14 +466,13 @@ final class Notifier
      */
     private static function question(ProjectTask $task, Entry $question): void
     {
-        $who = self::who($question->author);
         $key = "entry:{$question->ulid}";
         $excerpt = self::excerpt($question->body);
         $addressees = self::keyed(Questions::addressees($question));
 
-        foreach ($addressees as $user) {
+        foreach (self::each($addressees) as $user) {
             self::send($user, NoticeEvent::Question, $task, $key, [
-                'line' => __('filament-tma::notifications.question.line', ['who' => $who]),
+                'line' => __('filament-tma::notifications.question.line', ['who' => self::who($question->author)]),
                 'headline' => __('filament-tma::notifications.question.title'),
                 'excerpt' => $excerpt,
                 'action' => __('filament-tma::notifications.question.hint_task'),
@@ -470,11 +480,14 @@ final class Notifier
             ], RecipientRole::Primary, NoticeTone::Action);
         }
 
-        $line = __('filament-tma::notifications.question.asked', ['who' => $who, 'names' => implode(', ', Questions::names($question))]);
+        $names = implode(', ', Questions::names($question));
 
-        foreach (app(Recipients::class)->local($task) as ['user' => $user, 'role' => $role]) {
+        foreach (self::clients($task) as ['user' => $user, 'role' => $role]) {
             if (! $addressees->has((string) $user->getAuthIdentifier()) && ! $question->author?->isUser($user)) {
-                self::send($user, NoticeEvent::Message, $task, $key, ['line' => $line, 'excerpt' => $excerpt], $role, NoticeTone::Info);
+                self::send($user, NoticeEvent::Message, $task, $key, [
+                    'line' => __('filament-tma::notifications.question.asked', ['who' => self::who($question->author), 'names' => $names]),
+                    'excerpt' => $excerpt,
+                ], $role, NoticeTone::Info);
             }
         }
     }
@@ -484,11 +497,11 @@ final class Notifier
     {
         $task = $question->subject;
 
-        if (self::$muted || ! $task instanceof ProjectTask || Tma::isMaster()) {
+        if (self::$muted || ! $task instanceof ProjectTask) {
             return;
         }
 
-        foreach (Questions::addressees($question) as $user) {
+        foreach (self::each(Questions::addressees($question)) as $user) {
             self::send($user, NoticeEvent::Question, $task, "question-withdrawn:{$question->ulid}", [
                 'line' => __('filament-tma::notifications.question.withdrawn'),
                 'excerpt' => self::excerpt($question->body),
@@ -563,7 +576,7 @@ final class Notifier
                     'ref' => $subject->number,
                     'title' => $subject->title,
                     'state' => $subject->state->getLabel(),
-                    'priority' => $subject instanceof Ticket && $tone === NoticeTone::Action && Tma::isMaster() ? $subject->priority?->getLabel() : null,
+                    'priority' => $subject instanceof Ticket && $tone === NoticeTone::Action && Viewpoint::isSupport($user) ? $subject->priority?->getLabel() : null,
                     'project' => $task ? $subject->project?->title : null,
                     'role' => $role->value,
                     'tone' => $tone->value,
@@ -689,7 +702,7 @@ final class Notifier
 
         $team = $actor->team();
 
-        if ($short && $team !== null && Tma::isClient()) {
+        if ($short && $team !== null && Viewpoint::isClient()) {
             return __('filament-tma::notifications.the_support');
         }
 
@@ -753,6 +766,44 @@ final class Notifier
 
     private static function localUser(?Actor $actor): ?Authenticatable
     {
-        return $actor?->isLocal() ? $actor->user : null;
+        return $actor?->userHere();
+    }
+
+    /** Une tâche a ses personnes du client ici : dans une application cliente, ou pour un client hébergé. */
+    private static function reachesClient(ProjectTask $task): bool
+    {
+        return Tma::isClient() || HostedClients::isHosted($task->clientInstanceUid());
+    }
+
+    /**
+     * Les destinataires d'une tâche qui la suivent en clients, chacun de son point de vue.
+     *
+     * @return \Generator<int, array{user: Authenticatable, actor: Actor, role: RecipientRole}>
+     */
+    private static function clients(ProjectTask $task): \Generator
+    {
+        return self::each(app(Recipients::class)->local($task)->filter(fn (array $row): bool => Viewpoint::isClient($row['user'])));
+    }
+
+    /**
+     * Une personne après l'autre, chacune de son point de vue (`Viewpoint`) : dans la boucle, « le Support », les noms
+     * et les états se disent comme elle les lit, qui que soit l'auteur de ce qu'on lui apprend.
+     *
+     * @template T of Authenticatable|array{user: Authenticatable}
+     *
+     * @param  iterable<array-key, T>  $people
+     * @return \Generator<array-key, T>
+     */
+    private static function each(iterable $people): \Generator
+    {
+        foreach ($people as $key => $person) {
+            $leave = Viewpoint::enter(is_array($person) ? $person['user'] : $person);
+
+            try {
+                yield $key => $person;
+            } finally {
+                $leave();
+            }
+        }
     }
 }

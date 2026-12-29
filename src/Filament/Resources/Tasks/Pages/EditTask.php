@@ -14,6 +14,7 @@ use CharlesStOlive\FilamentUi\OnDemand\HasOnDemand;
 use CharlesStOlive\FilamentUi\OnDemand\OnDemandAction;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Support\Arr;
 
 /**
  * Un brouillon enregistré sans date de publication part chez le client (voir `CreateTask`), ses destinataires
@@ -60,11 +61,13 @@ class EditTask extends EditRecord
     protected function afterSave(): void
     {
         $task = $this->getRecord();
+        // Avant tout autre enregistrement, qui les effacerait.
+        $fields = array_keys(Arr::only($task->getChanges(), ['title', 'description', 'starts_on', 'due_on', 'project_id']));
         $task->touchActivity();
         app(Recipients::class)->update($task, $this->recipientKeys['primary_recipients'], $this->recipientKeys['secondary_recipients'], Context::current());
 
         if (! TaskPublication::afterSave($task)) {
-            event(new TaskUpdated($task, Context::current()));
+            event(new TaskUpdated($task, Context::current(), $fields));
         }
     }
 

@@ -101,6 +101,17 @@ class Actor extends Model
         return $this->belongsTo(Tma::userModel(), 'user_id');
     }
 
+    /**
+     * Son compte dans cette application, s'il en a un où la prévenir : une personne d'ici, ou d'un client hébergé tant
+     * que son compte est ouvert.
+     */
+    public function userHere(): ?Authenticatable
+    {
+        $user = $this->user;
+
+        return $user !== null && ($this->isLocal() || HostedClients::uidFor($user) === $this->instance_uid) ? $user : null;
+    }
+
     public function isLocal(): bool
     {
         return Tma::isHere($this->instance_uid);
