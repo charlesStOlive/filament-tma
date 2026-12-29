@@ -34,7 +34,7 @@ final class Addressables
      */
     public static function options(?string $clientInstanceUid, ?Trackable $subject = null): array
     {
-        $groups = Tma::isMaster() ? self::forMaster($clientInstanceUid) : self::forClient();
+        $groups = Viewpoint::isSupport() ? self::forMaster($clientInstanceUid) : self::forClient();
         $known = array_merge(...array_values($groups));
 
         foreach ($subject?->recipients()->with('actor')->get() ?? [] as $recipient) {
@@ -108,7 +108,7 @@ final class Addressables
             return self::isGateway($actor) ? self::SUPPORT : 'u:'.$actor->user_id;
         }
 
-        return (Tma::isClient() ? 'm:' : 'c:').$actor->remote_id;
+        return (Viewpoint::isClient() ? 'm:' : 'c:').$actor->remote_id;
     }
 
     /** Le compte passerelle de cette application cliente : il tient lieu du Support. */
@@ -165,7 +165,7 @@ final class Addressables
     {
         $support = [];
 
-        if (Tma::serviceDeskAvailable()) {
+        if (Viewpoint::serviceDeskAvailable()) {
             if (self::gateway() !== null) {
                 $support[self::SUPPORT] = __('filament-tma::recipients.whole_support', ['support' => Terms::support()]);
             }

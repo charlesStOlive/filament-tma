@@ -8,7 +8,7 @@ use CharlesStOlive\FilamentTma\Models\Instance;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Support\Attachments;
 use CharlesStOlive\FilamentTma\Support\Help;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Sync\RemoteUsers;
 use CharlesStOlive\FilamentTma\Workflow\Context;
 use CharlesStOlive\FilamentTma\Workflow\TicketWorkflow;
@@ -44,10 +44,10 @@ class TicketForm
                 ->live()
                 ->helperText(fn (Get $get): ?string => TicketOpening::tryFrom((string) $get('opening'))?->getDescription())
                 ->hintAction(Help::action('tma.tickets.prepares', __('filament-tma::tickets.help.three_ways')))
-                ->visible(fn (string $operation): bool => Tma::isMaster() && $operation === 'create')
+                ->visible(fn (string $operation): bool => Viewpoint::isSupport() && $operation === 'create')
                 ->columnSpanFull(),
             Grid::make(3)->columnSpanFull()
-                ->visible(fn (string $operation): bool => Tma::isMaster() && $operation === 'create')
+                ->visible(fn (string $operation): bool => Viewpoint::isSupport() && $operation === 'create')
                 ->schema([
                     Select::make('instance_uid')->label(__('filament-tma::tickets.fields.client_application'))
                         ->options(fn (): array => Instance::query()->active()->orderBy('name')->pluck('name', 'uid')->all())

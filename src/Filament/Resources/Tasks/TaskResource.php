@@ -21,8 +21,8 @@ use CharlesStOlive\FilamentTma\Support\Dates;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Html;
 use CharlesStOlive\FilamentTma\Support\Orthography;
-use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Sync\TimeTotals;
 use CharlesStOlive\FilamentTma\Workflow\TaskMove;
 use CharlesStOlive\FilamentTma\Workflow\TaskWorkflow;
@@ -112,7 +112,7 @@ class TaskResource extends Resource implements HasKnowledgeBase
 
     public static function canCreate(): bool
     {
-        return Tma::isMaster() && parent::canCreate();
+        return Viewpoint::isSupport() && parent::canCreate();
     }
 
     public static function canEdit(Model $record): bool
@@ -124,12 +124,12 @@ class TaskResource extends Resource implements HasKnowledgeBase
     /** Dans le maître seulement, quel que soit l'état de la tâche (`TaskWorkflow::delete()`). */
     public static function canDelete(Model $record): bool
     {
-        return Tma::isMaster() && parent::canDelete($record);
+        return Viewpoint::isSupport() && parent::canDelete($record);
     }
 
     public static function canDeleteAny(): bool
     {
-        return Tma::isMaster() && parent::canDeleteAny();
+        return Viewpoint::isSupport() && parent::canDeleteAny();
     }
 
     /** Le menu d'aide de la page : les tâches projet, leur chronologie, le temps passé. */
@@ -179,7 +179,7 @@ class TaskResource extends Resource implements HasKnowledgeBase
                             ->size(TextSize::Small),
                         TextColumn::make('targetInstance.name')->label(__('filament-tma::common.application'))
                             ->icon('heroicon-m-computer-desktop')->color('gray')->size(TextSize::ExtraSmall)
-                            ->visible(fn (): bool => Tma::isMaster()),
+                            ->visible(fn (): bool => Viewpoint::isSupport()),
                     ])->space(1)->grow(false)
                         // Des largeurs fixes (ici et à droite) : d'une ligne à l'autre, l'état et sa date restent alignés.
                         ->extraAttributes(['style' => 'width: 15rem']),
@@ -204,7 +204,7 @@ class TaskResource extends Resource implements HasKnowledgeBase
                     ->searchable(),
                 StateFusionSelectFilter::make('state')->label(__('filament-tma::common.state'))->multiple(),
                 SelectFilter::make('target_instance_uid')->label(__('filament-tma::common.application'))
-                    ->visible(fn (): bool => Tma::isMaster())
+                    ->visible(fn (): bool => Viewpoint::isSupport())
                     ->options(fn (): array => Instance::query()->orderBy('name')->pluck('name', 'uid')->all()),
             ])
             ->recordActions([

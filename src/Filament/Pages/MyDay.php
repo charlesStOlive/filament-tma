@@ -19,8 +19,8 @@ use CharlesStOlive\FilamentTma\Support\Help;
 use CharlesStOlive\FilamentTma\Support\NonBillable;
 use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\TicketUrl;
-use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Workflow\Context;
 use CharlesStOlive\FilamentTma\Workflow\TimeLog;
 use Filament\Actions\Action;
@@ -89,7 +89,7 @@ class MyDay extends Page implements HasTable
     {
         $user = auth()->user();
 
-        return Tma::isMaster() && $user !== null
+        return Viewpoint::isSupport() && $user !== null
             && (TmaGate::allows($user, TmaGate::TIME, new Ticket) || TmaGate::allows($user, TmaGate::TIME, new ProjectTask));
     }
 

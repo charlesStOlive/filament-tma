@@ -71,7 +71,7 @@ class TaskWorkflow
         $move = is_string($move) ? $this->move($move) : $move;
         $asAgent = Tma::isClient() && $context->forSubject($task)->isAgent();
 
-        if ((! Tma::isMaster() && ! $asAgent) || ($context->isApi() && ! $context->fromMaster)
+        if ((! $asAgent && ! (Tma::isMaster() && $context->fromMaster))
             || ! in_array($task->state::class, $move->from(), true)
             || ! $task->state->canTransitionTo($move->to())
             || ! $move->isAvailable($task)) {
@@ -142,7 +142,7 @@ class TaskWorkflow
      */
     public function create(array $attributes, Context $context): ProjectTask
     {
-        if (! Tma::isMaster()) {
+        if (! Tma::isMaster() || ! $context->fromMaster) {
             throw new AuthorizationException(__('filament-tma::workflow.errors.tasks_at_support'));
         }
 
@@ -174,7 +174,7 @@ class TaskWorkflow
     /** Supprimer une tâche : dans le maître seulement, avec le droit `tma.task.delete`, quel que soit son état. */
     public function canDelete(ProjectTask $task, Context $context): bool
     {
-        return Tma::isMaster() && ! $task->trashed()
+        return Tma::isMaster() && $context->fromMaster && ! $task->trashed()
             && ($context->isSystem() || Gate::getPolicyFor(ProjectTask::class) === null || Gate::forUser($context->user)->allows('delete', $task));
     }
 

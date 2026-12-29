@@ -129,7 +129,7 @@ final class NotificationActions
     /** Informer par courriel : le Support, dans le maître, sur une tâche publiée chez le client où il peut écrire. */
     public static function canInform(ProjectTask $task, Context $context): bool
     {
-        return Tma::isMaster() && $task->isShared() && $task->published_at !== null
+        return Tma::isMaster() && $context->fromMaster && $task->isShared() && $task->published_at !== null
             && app(Timeline::class)->canAdd($task, EntryType::Comment, $context);
     }
 

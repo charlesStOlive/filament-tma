@@ -16,8 +16,8 @@ use CharlesStOlive\FilamentTma\Filament\Resources\Tickets\TicketResource;
 use CharlesStOlive\FilamentTma\Jobs\PushToInstance;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Support\MasterLinks;
-use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentUi\OnDemand\HasOnDemand;
 use CharlesStOlive\FilamentUi\OnDemand\OnDemandAction;
 use Filament\Actions\Action;
@@ -89,7 +89,7 @@ class ViewTask extends ViewRecord
                 Action::make('resync')
                     ->label(__('filament-tma::common.resend_to_application'))
                     ->icon('heroicon-m-arrow-path')
-                    ->visible(fn (ProjectTask $record): bool => Tma::isMaster() && $record->isShared() && TmaGate::allows(auth()->user(), TmaGate::SYNC, $record))
+                    ->visible(fn (ProjectTask $record): bool => Viewpoint::isSupport() && $record->isShared() && TmaGate::allows(auth()->user(), TmaGate::SYNC, $record))
                     ->action(function (ProjectTask $record): void {
                         $record->forceFill(['sync_status' => SyncStatus::Pending])->saveQuietly();
                         rescue(function () use ($record): void {

@@ -12,6 +12,7 @@ use CharlesStOlive\FilamentTma\States\Task\TaskDraft;
 use CharlesStOlive\FilamentTma\States\Task\TaskState;
 use CharlesStOlive\FilamentTma\Support\Html;
 use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Filament\Forms\Components\RichEditor\FileAttachmentProviders\SpatieMediaLibraryFileAttachmentProvider;
 use Filament\Forms\Components\RichEditor\Models\Concerns\InteractsWithRichContent;
 use Filament\Forms\Components\RichEditor\Models\Contracts\HasRichContent;
@@ -193,10 +194,10 @@ class ProjectTask extends Model implements HasMedia, HasRichContent, Trackable
         return ! $this->state instanceof TaskDraft;
     }
 
-    /** Le maître modifie sa tâche (titre, description, dates…) à tout moment, même terminée. */
+    /** Le Support modifie sa tâche, dans le maître (titre, description, dates…) à tout moment, même terminée. */
     public function fieldsEditableHere(): bool
     {
-        return Tma::isMaster();
+        return Viewpoint::isSupport();
     }
 
     /**

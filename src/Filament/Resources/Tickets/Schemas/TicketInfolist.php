@@ -9,7 +9,7 @@ use CharlesStOlive\FilamentTma\Filament\Schemas\RecipientsSection;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Support\Commit;
 use CharlesStOlive\FilamentTma\Support\Help;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Workflow\Context;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
@@ -85,7 +85,7 @@ class TicketInfolist
                     TextEntry::make('paused_until')->label(__('filament-tma::common.resumes_on'))->dateTime('d/m/Y H:i')
                         ->visible(fn (Ticket $record): bool => $record->paused_until !== null),
                     TextEntry::make('sourceInstance.name')->label(__('filament-tma::common.application'))
-                        ->visible(fn (): bool => Tma::isMaster()),
+                        ->visible(fn (): bool => Viewpoint::isSupport()),
                     TextEntry::make('task.number')->label(__('filament-tma::tickets.from_task'))
                         ->formatStateUsing(fn (Ticket $record): string => $record->task->number.' — '.$record->task->title)
                         ->url(fn (Ticket $record): ?string => TaskResource::canView($record->task) ? TaskResource::getUrl('view', ['record' => $record->task]) : null)

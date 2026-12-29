@@ -9,7 +9,7 @@ use CharlesStOlive\FilamentTma\Models\Project;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Help;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Forms\Components\TableSelect;
@@ -49,7 +49,7 @@ class TicketsRelationManager extends RelationManager
     /** Ranger des tickets dans le projet ou les en sortir : le Support, avec le droit de modifier le projet. */
     protected function mayArrange(): bool
     {
-        return Tma::isMaster() && ProjectResource::canEdit($this->getOwnerRecord());
+        return Viewpoint::isSupport() && ProjectResource::canEdit($this->getOwnerRecord());
     }
 
     public function table(Table $table): Table

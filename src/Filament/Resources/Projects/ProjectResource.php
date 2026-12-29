@@ -18,8 +18,8 @@ use CharlesStOlive\FilamentTma\Support\Addressables;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Help;
 use CharlesStOlive\FilamentTma\Support\Resync;
-use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
@@ -88,19 +88,19 @@ class ProjectResource extends Resource implements HasKnowledgeBase
 
     public static function canCreate(): bool
     {
-        return Tma::isMaster() && parent::canCreate();
+        return Viewpoint::isSupport() && parent::canCreate();
     }
 
     public static function canEdit(Model $record): bool
     {
-        return Tma::isMaster() && parent::canEdit($record);
+        return Viewpoint::isSupport() && parent::canEdit($record);
     }
 
     /** Un projet vide seulement : ses tâches et ses tickets gardent leur projet. */
     public static function canDelete(Model $record): bool
     {
         /** @var Project $record */
-        return Tma::isMaster() && ! $record->tasks()->exists() && ! $record->tickets()->exists() && parent::canDelete($record);
+        return Viewpoint::isSupport() && ! $record->tasks()->exists() && ! $record->tickets()->exists() && parent::canDelete($record);
     }
 
     /** Le menu d'aide de la page : les projets, leurs tâches, le temps passé. */
@@ -275,7 +275,7 @@ class ProjectResource extends Resource implements HasKnowledgeBase
             ->modalWidth('lg')
             ->visible(fn (Model $record): bool => ($found = $project($record)) !== null && static::canEdit($found))
             ->modalHeading(fn (Model $record): string => $project($record)->title)
-            ->modalDescription(fn (Model $record): ?string => Tma::isMaster() ? $project($record)->targetInstance?->name : null)
+            ->modalDescription(fn (Model $record): ?string => Viewpoint::isSupport() ? $project($record)->targetInstance?->name : null)
             ->fillForm(fn (Model $record): array => self::formData($project($record)))
             ->schema(fn (Model $record): array => [
                 TextInput::make('title')->label(__('filament-tma::common.title'))->required()->maxLength(255),
@@ -298,7 +298,7 @@ class ProjectResource extends Resource implements HasKnowledgeBase
             ->label(__('filament-tma::common.resend_to_application'))
             ->icon('heroicon-m-arrow-path')
             ->color('gray')
-            ->visible(fn (Project $record): bool => Tma::isMaster() && TmaGate::allows(auth()->user(), TmaGate::SYNC, new ProjectTask))
+            ->visible(fn (Project $record): bool => Viewpoint::isSupport() && TmaGate::allows(auth()->user(), TmaGate::SYNC, new ProjectTask))
             ->action(function (Project $record): void {
                 Resync::pushProjects([$record]);
                 $sent = Resync::push(Resync::subjects(project: $record));
@@ -316,7 +316,7 @@ class ProjectResource extends Resource implements HasKnowledgeBase
     {
         return $schema->components([
             Section::make()->columnSpanFull()->columns(4)->schema([
-                TextEntry::make('targetInstance.name')->label(__('filament-tma::common.application'))->visible(fn (): bool => Tma::isMaster()),
+                TextEntry::make('targetInstance.name')->label(__('filament-tma::common.application'))->visible(fn (): bool => Viewpoint::isSupport()),
                 TextEntry::make('tasks_count')->label(__('filament-tma::projects.tasks.heading'))
                     ->state(fn (Project $record): string => __('filament-tma::projects.columns.progress', [
                         'done' => $record->tasks()->where('state', 'done')->count(),
@@ -388,7 +388,7 @@ class ProjectResource extends Resource implements HasKnowledgeBase
                             ->color('gray')->size(TextSize::ExtraSmall),
                         TextColumn::make('targetInstance.name')->label(__('filament-tma::common.application'))
                             ->icon('heroicon-m-computer-desktop')->color('gray')->size(TextSize::ExtraSmall)
-                            ->visible(fn (): bool => Tma::isMaster()),
+                            ->visible(fn (): bool => Viewpoint::isSupport()),
                     ])->space(1)->grow(false)
                         // Des largeurs fixes : d'une ligne à l'autre, la fourchette et les tâches restent alignées.
                         ->extraAttributes(['style' => 'width: 12rem']),
@@ -402,7 +402,7 @@ class ProjectResource extends Resource implements HasKnowledgeBase
             ])
             ->filters([
                 SelectFilter::make('target_instance_uid')->label(__('filament-tma::common.application'))
-                    ->visible(fn (): bool => Tma::isMaster())
+                    ->visible(fn (): bool => Viewpoint::isSupport())
                     ->options(fn (): array => Instance::query()->orderBy('name')->pluck('name', 'uid')->all()),
             ])
             ->recordActions([

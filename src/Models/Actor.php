@@ -4,6 +4,7 @@ namespace CharlesStOlive\FilamentTma\Models;
 
 use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -41,7 +42,7 @@ class Actor extends Model
         $agent = Agent::for($user);
 
         return static::query()
-            ->where(fn (Builder $q): Builder => $q->where('instance_uid', Tma::instanceUid())->where('user_id', $user->getAuthIdentifier()))
+            ->where(fn (Builder $q): Builder => $q->where('instance_uid', Viewpoint::instanceUid($user))->where('user_id', $user->getAuthIdentifier()))
             ->when($agent, fn (Builder $q): Builder => $q->orWhere(fn (Builder $q): Builder => $q
                 ->where('instance_uid', $agent->master_uid)
                 ->where('remote_id', (string) $agent->master_user_id)))
@@ -54,7 +55,7 @@ class Actor extends Model
     public static function forUser(Authenticatable $user): self
     {
         return self::fromInstance(
-            Tma::instanceUid(),
+            Viewpoint::instanceUid($user),
             (string) $user->getAuthIdentifier(),
             (string) ($user->name ?? $user->email ?? $user->getAuthIdentifier()),
             $user->email ?? null,
@@ -91,15 +92,15 @@ class Actor extends Model
      */
     public function team(): ?string
     {
-        if ($this->isLocal()) {
+        if ($this->instance_uid === Viewpoint::instanceUid()) {
             return null;
         }
 
-        return Tma::isClient() ? Terms::support() : Terms::clientOrInstance($this->instance_uid);
+        return Viewpoint::isClient() ? Terms::support() : Terms::clientOrInstance($this->instance_uid);
     }
 
     public function isUser(?Authenticatable $user): bool
     {
-        return $user !== null && $this->isLocal() && (string) $this->user_id === (string) $user->getAuthIdentifier();
+        return $user !== null && $this->instance_uid === Viewpoint::instanceUid($user) && (string) $this->user_id === (string) $user->getAuthIdentifier();
     }
 }

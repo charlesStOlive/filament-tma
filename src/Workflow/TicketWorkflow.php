@@ -196,7 +196,7 @@ class TicketWorkflow
         }
 
         if ($ticket->state instanceof Draft) {
-            return Tma::isHere($ticket->created_on_instance_uid);
+            return $ticket->created_on_instance_uid === $context->instanceUid;
         }
 
         return ! $ticket->entries()->messages()->exists();
@@ -293,7 +293,7 @@ class TicketWorkflow
      */
     public function createForClient(Instance $instance, array $requester, array $attributes, Context $context): Ticket
     {
-        if (! Tma::isMaster()) {
+        if (! Tma::isMaster() || ! $context->fromMaster) {
             throw new AuthorizationException(__('filament-tma::workflow.errors.support_prepares'));
         }
 
@@ -336,7 +336,7 @@ class TicketWorkflow
      */
     public function create(array $attributes, Context $context): Ticket
     {
-        if (Tma::isMaster()) {
+        if ($context->fromMaster) {
             throw new AuthorizationException(__('filament-tma::workflow.errors.prepare_for_client'));
         }
 
@@ -346,7 +346,9 @@ class TicketWorkflow
 
         $ticket = Ticket::create([
             ...collect($attributes)->only(['title', 'description', 'priority', 'task_id'])->all(),
-            'project_id' => self::projectOf($attributes, Tma::instanceUid()),
+            'project_id' => self::projectOf($attributes, $context->instanceUid),
+            'source_instance_uid' => $context->instanceUid,
+            'created_on_instance_uid' => $context->instanceUid,
             'requester_actor_id' => $context->actor->getKey(),
             'created_by_actor_id' => $context->actor->getKey(),
         ]);
@@ -380,6 +382,6 @@ class TicketWorkflow
             return false;
         }
 
-        return Tma::isMaster() ? TmaGate::allows($user, TmaGate::HANDLE) : Addressables::isCorrespondent($user);
+        return $context->fromMaster ? TmaGate::allows($user, TmaGate::HANDLE) : Addressables::isCorrespondent($user);
     }
 }

@@ -7,6 +7,7 @@ use CharlesStOlive\FilamentTma\Enums\Origin;
 use CharlesStOlive\FilamentTma\Models\Actor;
 use CharlesStOlive\FilamentTma\Models\Agent;
 use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
@@ -31,8 +32,9 @@ final class Context
         ?bool $fromMaster = null,
         public readonly ?Agent $agent = null,
     ) {
-        $this->instanceUid = $instanceUid ?? Tma::instanceUid();
-        $this->fromMaster = $fromMaster ?? Tma::isMaster();
+        // Sans utilisateur (le planificateur), c'est l'installation qui agit, qui que soit connecté.
+        $this->instanceUid = $instanceUid ?? ($user === null ? Tma::instanceUid() : Viewpoint::instanceUid($user));
+        $this->fromMaster = $fromMaster ?? ($user === null ? Tma::isMaster() : Viewpoint::isSupport($user));
     }
 
     public static function ui(Authenticatable $user): self

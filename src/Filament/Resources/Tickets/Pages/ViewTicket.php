@@ -14,8 +14,8 @@ use CharlesStOlive\FilamentTma\Jobs\PushToInstance;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Support\ClientLinks;
 use CharlesStOlive\FilamentTma\Support\Terms;
-use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
@@ -40,7 +40,7 @@ class ViewTicket extends ViewRecord
     /** Le temps passé en tête dans le maître ; chez le client, il ferme le volet. */
     protected function sideComponents(Component $time): array
     {
-        return Tma::isMaster() ? [$time, ...TicketInfolist::side()] : [...TicketInfolist::side(), $time];
+        return Viewpoint::isSupport() ? [$time, ...TicketInfolist::side()] : [...TicketInfolist::side(), $time];
     }
 
     public function getTitle(): string
@@ -78,7 +78,7 @@ class ViewTicket extends ViewRecord
         return Action::make('resync')
             ->label(__('filament-tma::common.resend_to_application'))
             ->icon('heroicon-m-arrow-path')
-            ->visible(fn (Ticket $record): bool => Tma::isMaster()
+            ->visible(fn (Ticket $record): bool => Viewpoint::isSupport()
                 && $record->isShared()
                 && TmaGate::allows(auth()->user(), TmaGate::SYNC, $record))
             ->action(function (Ticket $record): void {

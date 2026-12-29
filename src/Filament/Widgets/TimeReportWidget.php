@@ -16,6 +16,7 @@ use CharlesStOlive\FilamentTma\Support\NonBillable;
 use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Support\Enums\FontWeight;
@@ -410,7 +411,7 @@ class TimeReportWidget extends TableWidget
             ->map(fn (Collection $spent, string $uid): array => [
                 'title' => __('filament-tma::widgets.time_report.tma'),
                 'note' => null,
-                'context' => Tma::isMaster() ? Terms::clientOrInstance($uid) : null,
+                'context' => Viewpoint::isSupport() ? Terms::clientOrInstance($uid) : null,
                 'minutes' => (int) $spent->sum('minutes'),
                 'items' => $this->itemsOf($spent),
                 'total' => null,
@@ -453,7 +454,7 @@ class TimeReportWidget extends TableWidget
     {
         return [
             'title' => $project?->title ?? __('filament-tma::common.no_project'),
-            'context' => Tma::isMaster() ? $project?->targetInstance?->name : null,
+            'context' => Viewpoint::isSupport() ? $project?->targetInstance?->name : null,
             'estimate' => $project?->estimateLabel(),
             'over' => $project !== null && $project->isOverEstimate($total),
             'url' => $project !== null && ProjectResource::canView($project) ? ProjectResource::getUrl('view', ['record' => $project]) : null,

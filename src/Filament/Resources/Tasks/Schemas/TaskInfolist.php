@@ -10,7 +10,7 @@ use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Help;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Workflow\Context;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
@@ -76,7 +76,7 @@ class TaskInfolist
                         ->color(fn (ProjectTask $record): ?string => $record->project?->isOverEstimate($record->project->timeTotals()['total_minutes']) ? 'danger' : null)
                         ->visible(fn (ProjectTask $record): bool => $record->project !== null),
                     TextEntry::make('targetInstance.name')->label(__('filament-tma::common.application'))
-                        ->visible(fn (): bool => Tma::isMaster())
+                        ->visible(fn (): bool => Viewpoint::isSupport())
                         ->onDemand(),
                 ]),
             RecipientsSection::make(),
@@ -91,7 +91,7 @@ class TaskInfolist
                     TextEntry::make('done_at')->label(__('filament-tma::tasks.fields.completed_at'))->date('d/m/Y')
                         ->visible(fn (ProjectTask $record): bool => $record->done_at !== null),
                     TextEntry::make('publish_at')->label(__('filament-tma::tasks.fields.publish_at'))->dateTime('d/m/Y H:i')
-                        ->visible(fn (ProjectTask $record): bool => Tma::isMaster() && $record->publish_at !== null && ! $record->isShared()),
+                        ->visible(fn (ProjectTask $record): bool => Viewpoint::isSupport() && $record->publish_at !== null && ! $record->isShared()),
                     TextEntry::make('published_at')->label(__('filament-tma::tasks.fields.published_at'))->date('d/m/Y')
                         ->visible(fn (ProjectTask $record): bool => $record->published_at !== null),
                 ]),
@@ -115,7 +115,7 @@ class TaskInfolist
             ]),
         ];
 
-        return Tma::isMaster()
+        return Viewpoint::isSupport()
             ? [$agentMode, $time, ...$about]
             : [$agentMode, ...$about, $time];
     }

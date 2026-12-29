@@ -10,8 +10,8 @@ use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\TimeEntry;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\NonBillable;
-use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Sync\TimeTotals;
 use CharlesStOlive\FilamentTma\Workflow\Context;
 use CharlesStOlive\FilamentTma\Workflow\Timeline;
@@ -52,7 +52,7 @@ class TimeEntriesRelationManager extends RelationManager
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return Tma::isMaster() && TmaGate::allows(auth()->user(), TmaGate::TIME, $ownerRecord);
+        return Viewpoint::isSupport() && TmaGate::allows(auth()->user(), TmaGate::TIME, $ownerRecord);
     }
 
     public function isReadOnly(): bool

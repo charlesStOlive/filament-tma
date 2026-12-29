@@ -27,6 +27,7 @@ use CharlesStOlive\FilamentTma\Support\Orthography;
 use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Workflow\Context;
 use CharlesStOlive\FilamentTma\Workflow\TicketWorkflow;
 use Closure;
@@ -176,7 +177,7 @@ class TicketResource extends Resource implements HasKnowledgeBase
             ->columns([
                 TextColumn::make('number')->label(__('filament-tma::common.number'))->searchable()->sortable(),
                 TextColumn::make('sourceInstance.name')->label(__('filament-tma::common.application'))
-                    ->visible(fn (): bool => Tma::isMaster())->toggleable(),
+                    ->visible(fn (): bool => Viewpoint::isSupport())->toggleable(),
                 TextColumn::make('title')->label(__('filament-tma::common.title'))->searchable()->limit(60)->wrap(),
                 TextColumn::make('state')->label(__('filament-tma::common.state'))->badge(),
                 TextColumn::make('waiting_on')->label(__('filament-tma::common.waiting_for'))->badge()->placeholder('—')
@@ -196,7 +197,7 @@ class TicketResource extends Resource implements HasKnowledgeBase
                     }),
                 TextColumn::make('assignee.name')->label(__('filament-tma::common.support_contact'))->placeholder('—')->toggleable(),
                 TextColumn::make('sync_status')->label(__('filament-tma::common.sync'))->badge()
-                    ->visible(fn (): bool => Tma::isMaster() || Tma::serviceDeskAvailable())
+                    ->visible(fn (): bool => Viewpoint::isSupport() || Viewpoint::serviceDeskAvailable())
                     ->toggleable(isToggledHiddenByDefault: true),
                 // Le temps d'un ticket en unité automatique, la somme des tickets filtrés dans l'unité des sommes
                 // (`time.display_unit`), comme partout ailleurs.
@@ -219,17 +220,17 @@ class TicketResource extends Resource implements HasKnowledgeBase
                 Filter::make('mine')->label(__('filament-tma::tickets.filters.my_requests'))->toggle()
                     ->default(fn (): bool => static::showsOwnRequestsFirst())
                     ->query(fn (Builder $query): Builder => $query->whereIn('requester_actor_id', Actor::query()
-                        ->where('instance_uid', Tma::instanceUid())
+                        ->where('instance_uid', Viewpoint::instanceUid())
                         ->where('user_id', auth()->id())
                         ->select('id'))),
                 StateFusionSelectFilter::make('state')->label(__('filament-tma::common.state'))->multiple()
                     ->default(TicketState::active()),
                 SelectFilter::make('priority')->label(__('filament-tma::common.priority'))->options(Priority::class)->multiple(),
                 SelectFilter::make('source_instance_uid')->label(__('filament-tma::common.application'))
-                    ->visible(fn (): bool => Tma::isMaster())
+                    ->visible(fn (): bool => Viewpoint::isSupport())
                     ->options(fn (): array => Instance::query()->orderBy('name')->pluck('name', 'uid')->all()),
                 SelectFilter::make('sync_status')->label(__('filament-tma::common.sync'))->options(SyncStatus::class)
-                    ->visible(fn (): bool => Tma::isMaster() || Tma::serviceDeskAvailable()),
+                    ->visible(fn (): bool => Viewpoint::isSupport() || Viewpoint::serviceDeskAvailable()),
             ])
             ->recordActions([
                 ViewAction::make(),
@@ -261,7 +262,7 @@ class TicketResource extends Resource implements HasKnowledgeBase
      */
     public static function showsOwnRequestsFirst(): bool
     {
-        return Tma::isClient() && Agent::for(auth()->user()) === null;
+        return Viewpoint::isClient() && Agent::for(auth()->user()) === null;
     }
 
     /**

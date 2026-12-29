@@ -8,7 +8,7 @@ use CharlesStOlive\FilamentTma\Models\Entry;
 use CharlesStOlive\FilamentTma\Models\Recipient;
 use CharlesStOlive\FilamentTma\Models\StateTransition;
 use CharlesStOlive\FilamentTma\Models\TimeEntry;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Collection;
@@ -99,7 +99,7 @@ trait IsTrackable
 
     public function sidesHere(): array
     {
-        return $this->sidesOf(Tma::instanceUid(), Tma::isMaster());
+        return $this->sidesOf(Viewpoint::instanceUid(), Viewpoint::isSupport());
     }
 
     public function isHandledHere(): bool

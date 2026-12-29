@@ -6,6 +6,7 @@ use CharlesStOlive\FilamentTma\Jobs\PushProjectToInstance;
 use CharlesStOlive\FilamentTma\States\Task\TaskInProgress;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Sync\TimeTotals;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -202,9 +203,9 @@ class Project extends Model
         return ['total_minutes' => array_sum($byMonth), 'by_month' => $byMonth];
     }
 
-    /** « Refonte du site » ; dans le maître, avec son application : « Refonte du site — Desapp ». */
+    /** « Refonte du site » ; pour le Support, avec son application : « Refonte du site — Desapp ». */
     public function label(): string
     {
-        return Tma::isMaster() && $this->targetInstance !== null ? $this->title.' — '.$this->targetInstance->name : $this->title;
+        return Viewpoint::isSupport() && $this->targetInstance !== null ? $this->title.' — '.$this->targetInstance->name : $this->title;
     }
 }

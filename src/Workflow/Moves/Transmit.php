@@ -10,7 +10,7 @@ use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\States\Ticket\Draft;
 use CharlesStOlive\FilamentTma\States\Ticket\Submitted;
 use CharlesStOlive\FilamentTma\Support\Addressables;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Sync\MasterClient;
 use CharlesStOlive\FilamentTma\Sync\Mirror;
 use CharlesStOlive\FilamentTma\Workflow\Context;
@@ -72,8 +72,8 @@ class Transmit extends Move
 
     public function isAvailable(Ticket $ticket): bool
     {
-        return Tma::isClient() && Tma::serviceDeskAvailable()
-            && Tma::isHere($ticket->source_instance_uid) && Tma::isHere($ticket->created_on_instance_uid);
+        return Viewpoint::isClient() && Viewpoint::serviceDeskAvailable()
+            && $ticket->source_instance_uid === Viewpoint::instanceUid() && $ticket->created_on_instance_uid === Viewpoint::instanceUid();
     }
 
     public function requiresConfirmation(): bool

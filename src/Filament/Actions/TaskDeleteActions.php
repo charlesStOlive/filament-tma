@@ -6,7 +6,7 @@ use CharlesStOlive\FilamentTma\Enums\EntryType;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Terms;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Workflow\Context;
 use CharlesStOlive\FilamentTma\Workflow\TaskWorkflow;
 use Filament\Actions\BulkAction;
@@ -50,7 +50,7 @@ final class TaskDeleteActions
             ->label(__('filament-tma::common.delete'))
             ->icon('heroicon-m-trash')
             ->color('danger')
-            ->visible(fn (): bool => Tma::isMaster())
+            ->visible(fn (): bool => Viewpoint::isSupport())
             ->requiresConfirmation()
             ->modalIcon('heroicon-o-exclamation-triangle')
             ->modalHeading(fn (Collection $records): string => trans_choice('filament-tma::tasks.delete.bulk_heading', $records->count(), ['count' => $records->count()]))

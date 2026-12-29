@@ -12,7 +12,7 @@ use CharlesStOlive\FilamentTma\Models\Project;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Support\Terms;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Sync\RemoteUsers;
 use CharlesStOlive\FilamentTma\Workflow\Context;
 use CharlesStOlive\FilamentTma\Workflow\TicketWorkflow;
@@ -83,7 +83,7 @@ class CreateTicket extends CreateRecord
         if ($task === null) {
             $instanceUid = $this->sourceProject()?->target_instance_uid ?? $this->instanceUid;
 
-            if (Tma::isMaster() && filled($instanceUid) && Instance::forUid($instanceUid) !== null) {
+            if (Viewpoint::isSupport() && filled($instanceUid) && Instance::forUid($instanceUid) !== null) {
                 $this->form->fill([...$this->form->getRawState(), 'instance_uid' => $instanceUid]);
             }
 
@@ -94,7 +94,7 @@ class CreateTicket extends CreateRecord
             'title' => $task->title,
             'description' => $task->description,
             'priority' => Priority::Normal->value,
-            'instance_uid' => Tma::isMaster() ? $task->target_instance_uid : null,
+            'instance_uid' => Viewpoint::isSupport() ? $task->target_instance_uid : null,
         ]);
     }
 
@@ -112,7 +112,7 @@ class CreateTicket extends CreateRecord
      */
     protected function getFormActions(): array
     {
-        if (! Tma::isMaster()) {
+        if (! Viewpoint::isSupport()) {
             return parent::getFormActions();
         }
 
@@ -134,7 +134,7 @@ class CreateTicket extends CreateRecord
         /** @var Ticket $ticket */
         $ticket = $this->getRecord();
 
-        if ($this->publishNow && Tma::isMaster()) {
+        if ($this->publishNow && Viewpoint::isSupport()) {
             app(TicketWorkflow::class)->run($ticket, 'publish', [], Context::current());
         }
     }
@@ -156,7 +156,7 @@ class CreateTicket extends CreateRecord
         $data['task_id'] = $this->sourceTask()?->getKey();
         $data['project_id'] = $this->sourceTask() === null ? $this->sourceProject()?->getKey() : null;
 
-        if (Tma::isMaster()) {
+        if (Viewpoint::isSupport()) {
             $instance = Instance::query()->where('uid', $data['instance_uid'])->firstOrFail();
             $requester = collect(RemoteUsers::for($instance))->firstWhere('id', (string) $data['requester_id'])
                 ?? throw ValidationException::withMessages(['data.requester_id' => __('filament-tma::tickets.errors.requester_gone')]);

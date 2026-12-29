@@ -6,7 +6,7 @@ use CharlesStOlive\FilamentTma\Filament\Actions\NotificationActions;
 use CharlesStOlive\FilamentTma\Filament\Resources\Tickets\TicketResource;
 use CharlesStOlive\FilamentTma\States\Ticket\TicketState;
 use CharlesStOlive\FilamentTma\Support\MasterLinks;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
@@ -33,7 +33,7 @@ class ListTickets extends ListRecords
 
         return array_filter([
             'awaiting' => ['label' => __('filament-tma::tickets.filters.waiting_for_me'), 'filters' => ['awaiting' => ['isActive' => true]]],
-            'mine' => Tma::isClient() ? ['label' => __('filament-tma::tickets.filters.my_requests'), 'filters' => ['mine' => ['isActive' => true], ...$active]] : null,
+            'mine' => Viewpoint::isClient() ? ['label' => __('filament-tma::tickets.filters.my_requests'), 'filters' => ['mine' => ['isActive' => true], ...$active]] : null,
             'active' => ['label' => __('filament-tma::tickets.tabs.active'), 'filters' => $active],
             'all' => ['label' => __('filament-tma::tickets.tabs.all'), 'filters' => []],
         ]);

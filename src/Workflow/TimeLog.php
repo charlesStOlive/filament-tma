@@ -30,7 +30,7 @@ final class TimeLog
 {
     public function canLog(Trackable $ticket, Context $context): bool
     {
-        return Tma::isMaster()
+        return Tma::isMaster() && $context->fromMaster
             && $ticket->isHandledHere()
             && ($context->isSystem() || TmaGate::allows($context->user, TmaGate::TIME, $ticket));
     }

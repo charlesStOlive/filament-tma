@@ -19,7 +19,7 @@ final class ClientLinks
      */
     public static function ticket(Ticket $ticket): ?string
     {
-        if (! Tma::isMaster() || ! $ticket->isShared()) {
+        if (! Viewpoint::isSupport() || ! $ticket->isShared()) {
             return null;
         }
 

@@ -11,6 +11,7 @@ use CharlesStOlive\FilamentTma\Models\Project;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
@@ -123,7 +124,7 @@ class TicketCandidatesTable
     {
         $project = Project::query()->find($table->getArguments()['project'] ?? null);
 
-        return $project instanceof Project && Tma::isMaster() && ProjectResource::canEdit($project) ? $project : null;
+        return $project instanceof Project && Viewpoint::isSupport() && ProjectResource::canEdit($project) ? $project : null;
     }
 
     /**

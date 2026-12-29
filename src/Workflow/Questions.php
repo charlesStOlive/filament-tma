@@ -11,6 +11,7 @@ use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\Recipient;
 use CharlesStOlive\FilamentTma\Support\Addressables;
 use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
@@ -39,7 +40,7 @@ final class Questions
     /** Poser une question : le Support, dans le maître, sur une tâche publiée chez le client où il peut écrire. */
     public function canAsk(ProjectTask $task, Context $context): bool
     {
-        return Tma::isMaster() && $task->isShared() && $task->published_at !== null
+        return Tma::isMaster() && $context->fromMaster && $task->isShared() && $task->published_at !== null
             && app(Timeline::class)->canAdd($task, EntryType::Comment, $context);
     }
 
@@ -90,7 +91,7 @@ final class Questions
     /** Retirer une question encore ouverte : le Support, dans le maître. */
     public function canWithdraw(Entry $question, Context $context): bool
     {
-        return Tma::isMaster() && $question->isQuestion() && ! $question->trashed() && $question->subject instanceof ProjectTask
+        return Tma::isMaster() && $context->fromMaster && $question->isQuestion() && ! $question->trashed() && $question->subject instanceof ProjectTask
             && self::status($question) === self::OPEN
             && app(Timeline::class)->canAdd($question->subject, EntryType::Comment, $context);
     }
@@ -157,7 +158,7 @@ final class Questions
     /** Elle est posée à cette personne d'ici (application cliente). */
     public static function isAddressedTo(Entry $question, ?Authenticatable $user): bool
     {
-        return $user !== null && $question->isQuestion() && Tma::isHere($question->subject?->clientInstanceUid())
+        return $user !== null && $question->isQuestion() && $question->subject?->clientInstanceUid() === Viewpoint::instanceUid($user)
             && in_array((string) $user->getAuthIdentifier(), self::to($question), true);
     }
 
@@ -210,7 +211,7 @@ final class Questions
      */
     public static function openFor(?Authenticatable $user): Collection
     {
-        if ($user === null || ! Tma::isClient()) {
+        if ($user === null || ! Viewpoint::isClient($user)) {
             return collect();
         }
 

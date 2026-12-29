@@ -16,7 +16,7 @@ use CharlesStOlive\FilamentTma\States\Ticket\TicketState;
 use CharlesStOlive\FilamentTma\Support\Duration;
 use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\TicketUrl;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Workflow\Questions;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -121,7 +121,7 @@ class MySupportWidget extends TableWidget
                 // Les tickets.
                 TextColumn::make('title')->label(__('filament-tma::widgets.support.columns.ticket'))
                     // Chez le Support, le nom court du client (« EDM »).
-                    ->description(fn (Ticket $record): string => $record->number.(Tma::isMaster() ? ' · '.Terms::clientOrInstance($record->source_instance_uid) : ''), position: 'above')
+                    ->description(fn (Ticket $record): string => $record->number.(Viewpoint::isSupport() ? ' · '.Terms::clientOrInstance($record->source_instance_uid) : ''), position: 'above')
                     ->weight(FontWeight::Medium)
                     ->limit(70)
                     ->wrap()
@@ -144,7 +144,7 @@ class MySupportWidget extends TableWidget
                 // Les projets.
                 TextColumn::make('project')->label(__('filament-tma::common.project'))
                     ->state(fn (Project $record): string => $record->title)
-                    ->description(fn (Project $record): ?string => Tma::isMaster() ? $record->targetInstance?->name : null, position: 'above')
+                    ->description(fn (Project $record): ?string => Viewpoint::isSupport() ? $record->targetInstance?->name : null, position: 'above')
                     ->weight(FontWeight::Medium)
                     ->limit(70)
                     ->wrap()
@@ -167,7 +167,7 @@ class MySupportWidget extends TableWidget
                     ->badge()
                     ->color('warning')
                     ->placeholder('—')
-                    ->visible(fn (): bool => $this->isTab(self::PROJECTS) && Tma::isClient()),
+                    ->visible(fn (): bool => $this->isTab(self::PROJECTS) && Viewpoint::isClient()),
             ])
             ->recordActions([
                 Action::make('open')

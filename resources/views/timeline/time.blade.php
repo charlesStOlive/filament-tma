@@ -1,14 +1,14 @@
 @php
     use CharlesStOlive\FilamentTma\Support\Duration;
-    use CharlesStOlive\FilamentTma\Support\Tma;
     use CharlesStOlive\FilamentTma\Support\TmaGate;
+    use CharlesStOlive\FilamentTma\Support\Viewpoint;
 
     /**
-     * Le temps saisi sur un message ou une note (dans le maître, pour qui voit le temps) : « 1 h 30 ».
+     * Le temps saisi sur un message ou une note (pour le Support, qui voit le temps) : « 1 h 30 ».
      *
      * @var \CharlesStOlive\FilamentTma\Models\Entry $entry
      */
-    $minutes = Tma::isMaster() && $entry->subject !== null && TmaGate::allows(auth()->user(), TmaGate::TIME, $entry->subject)
+    $minutes = Viewpoint::isSupport() && $entry->subject !== null && TmaGate::allows(auth()->user(), TmaGate::TIME, $entry->subject)
         ? (int) $entry->timeEntries()->sum('minutes')
         : 0;
 @endphp

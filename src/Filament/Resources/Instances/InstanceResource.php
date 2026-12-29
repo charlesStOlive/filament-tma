@@ -10,7 +10,7 @@ use CharlesStOlive\FilamentTma\Support\EnvFile;
 use CharlesStOlive\FilamentTma\Support\Help;
 use CharlesStOlive\FilamentTma\Support\Resync;
 use CharlesStOlive\FilamentTma\Support\ServiceAccount;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Sync\InstanceClient;
 use CharlesStOlive\FilamentTma\Sync\RemoteUsers;
 use CharlesStOlive\FilamentTma\Sync\SyncException;
@@ -66,12 +66,12 @@ class InstanceResource extends Resource implements HasKnowledgeBase
 
     public static function shouldRegisterNavigation(): bool
     {
-        return Tma::isMaster() && parent::shouldRegisterNavigation();
+        return Viewpoint::isSupport() && parent::shouldRegisterNavigation();
     }
 
     public static function canAccess(): bool
     {
-        return Tma::isMaster() && parent::canAccess();
+        return Viewpoint::isSupport() && parent::canAccess();
     }
 
     /** Le menu d'aide de la page : relier une application cliente, et la synchronisation. */
@@ -274,7 +274,7 @@ class InstanceResource extends Resource implements HasKnowledgeBase
             ->label(__('filament-tma::instances.resync.label'))
             ->icon('heroicon-m-arrow-path')
             ->color('gray')
-            ->visible(fn (Instance $record): bool => Tma::isMaster() && static::canEdit($record))
+            ->visible(fn (Instance $record): bool => Viewpoint::isSupport() && static::canEdit($record))
             ->requiresConfirmation()
             ->modalHeading(fn (Instance $record): string => __('filament-tma::instances.resync.heading', ['name' => $record->name]))
             ->modalDescription(fn (Instance $record): string => __('filament-tma::instances.resync.description', [

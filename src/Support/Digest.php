@@ -31,7 +31,7 @@ final class Digest
     /** @return array<string, Collection<int, array{ref: string, title: string, state: string, since: ?\DateTimeInterface, late: bool, url: ?string, closes_on: ?\DateTimeInterface, lines?: array<int, array{line: string, excerpt: ?string}>}>> */
     public static function for(Authenticatable $user): array
     {
-        $actor = Actor::query()->where('instance_uid', Tma::instanceUid())->where('remote_id', (string) $user->getAuthIdentifier())->first();
+        $actor = Actor::query()->where('instance_uid', Viewpoint::instanceUid($user))->where('remote_id', (string) $user->getAuthIdentifier())->first();
         $lateAfter = (int) config('filament-tma.notifications.digest.late_after_days', 5);
 
         $row = fn (Ticket|ProjectTask $item, ?\DateTimeInterface $since): array => [
@@ -61,7 +61,7 @@ final class Digest
             ->get()
             ->filter(fn (Ticket $t): bool => $t->isHandledHere())
             ->map(fn (Ticket $t) => $row($t, $t->last_activity_at))
-            ->concat(Tma::isMaster() ? ProjectTask::query()->where('assignee_actor_id', $actor->getKey())->where('state', 'in_progress')->get()
+            ->concat(Viewpoint::isSupport($user) ? ProjectTask::query()->where('assignee_actor_id', $actor->getKey())->where('state', 'in_progress')->get()
                 ->map(fn (ProjectTask $t) => $row($t, $t->published_at)) : collect());
 
         $resume = $actor === null ? collect() : Ticket::query()

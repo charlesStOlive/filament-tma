@@ -37,6 +37,9 @@ final class Terms
             return filled($name) ? (string) $name : null;
         }
 
+        // Un client hébergé : lui-même, comme dans une application cliente.
+        $instanceUid = Viewpoint::hostedUid() ?? $instanceUid;
+
         if ($instanceUid === null) {
             return null;
         }
@@ -56,7 +59,7 @@ final class Terms
      */
     public static function correspondents(?string $instanceUid = null): string
     {
-        if (Tma::isClient()) {
+        if (Viewpoint::isClient()) {
             return __('filament-tma::terms.correspondents.support');
         }
 

@@ -239,7 +239,7 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
     public function sideInCharge(): ?Side
     {
         if ($this->state instanceof Draft) {
-            return Tma::isHere($this->source_instance_uid) && Tma::isHere($this->created_on_instance_uid) ? Side::Requester : Side::Handler;
+            return $this->created_on_instance_uid === $this->source_instance_uid ? Side::Requester : Side::Handler;
         }
 
         return $this->state->inHandsOf();

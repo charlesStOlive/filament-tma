@@ -1,6 +1,7 @@
 # Espace EXT : les clients sans application
 
-Spécification du 29/12/2026, validée le même jour. **Lot 1 codé** (filament-permission-manager, `Support\IsolatedPanels`).
+Spécification du 29/12/2026, validée le même jour. **Lots 1 et 2 codés** : droits
+étanches (filament-permission-manager, `Support\IsolatedPanels`) et point de vue (`Support\Viewpoint`).
 
 ## Le but
 
@@ -82,6 +83,12 @@ On ajoute donc un *point de vue* : Support ou client, et lequel. Une application
 client ; dans Filbreeze, il dépend de l'utilisateur. Chaque endroit est repris un par un avec la bonne question. Les
 écrans, widgets et mouvements restent les mêmes classes : **pas de copie pour EXT**.
 
+En pratique (`Support\Viewpoint`) : les écrans et les mots suivent `Viewpoint` ; le workflow suit son `Context`, qui prend le
+point de vue de son utilisateur ; le stockage, l'envoi et l'API gardent `Tma::isMaster()`. Le lot 3 branche les comptes par
+`Viewpoint::resolveHostedUsing()`. Encore à reprendre pour un client hébergé : au lot 3, `Ticket::authorityIsHere()` pour ses
+brouillons, le préfixe des numéros, le compte passerelle du Support et les clés des destinataires (`Addressables`,
+`Recipients`), `QueuePush` et `RemoteUsers` ; au lot 4, `Notifier`, `StaleReminders` et `Questions::addressees()`.
+
 **Client hébergé.** La fiche « Application cliente » gagne un type : *application* (comme aujourd'hui) ou *hébergé*. Un
 client hébergé a un identifiant, une société du CRM et un préfixe de numéro (`ABC-0001`), mais ni adresse, ni jeton, ni
 synchronisation.
@@ -132,9 +139,8 @@ a un essai à blanc, qui liste les personnes sans correspondance, et ne supprime
 
 ## Comment on vérifie
 
-- **Lot 2** : les tests TMA existants passent sans changer ce qu'ils attendent. Quatre échouent déjà le 29/12/2026, avant
-  tout changement (`TicketPagesTest`, `MyDayTest`, `ProjectTicketsTest`, `TimeAndInstancesTest`, un chacun) : à régler
-  d'abord.
+- **Lot 2** : les tests TMA existants passent sans changer ce qu'ils attendent. `ViewpointTest` (filbreeze) refuse un écran
+  qui demanderait `Tma::isMaster()` au lieu de `Viewpoint`.
 - **Parité** : un même scénario (créer, transmettre, répondre, confirmer, noter) se joue dans une application cliente et
   dans EXT, et doit donner les mêmes actions et le même résultat. C'est ce qui garantit qu'une évolution arrive des deux
   côtés.
