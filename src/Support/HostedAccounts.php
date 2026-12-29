@@ -4,9 +4,8 @@ namespace CharlesStOlive\FilamentTma\Support;
 
 use CharlesStOlive\FilamentTma\Models\HostedUser;
 use CharlesStOlive\FilamentTma\Models\Instance;
+use CharlesStOlive\FilamentTma\Notifications\HostedInvitation;
 use Filament\Auth\MultiFactor\Email\Contracts\HasEmailAuthentication;
-use Filament\Auth\Notifications\ResetPassword;
-use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +13,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use SensitiveParameter;
 
 /**
  * Les comptes des personnes d'un client hébergé, créés sur sa fiche : toujours un compte neuf, avec le rôle des clients
@@ -54,16 +54,12 @@ final class HostedAccounts
         });
     }
 
-    /** Envoie le lien pour choisir son mot de passe dans le panel des clients ; faux si un lien vient de partir. */
-    public static function sendPasswordLink(Authenticatable&CanResetPassword $user): bool
+    /** Envoie l'invitation, avec le lien pour choisir son mot de passe ; faux si une vient de partir. */
+    public static function invite(Authenticatable&CanResetPassword $user): bool
     {
         $status = Password::broker(HostedPanel::panel()->getAuthPasswordBroker())->sendResetLink(
             ['email' => $user->getEmailForPasswordReset()],
-            function (CanResetPassword $user, string $token): void {
-                $notification = app(ResetPassword::class, ['token' => $token]);
-                $notification->url = Filament::getPanel(HostedPanel::id())->getResetPasswordUrl($token, $user);
-                $user->notify($notification);
-            },
+            fn (CanResetPassword $user, #[SensitiveParameter] string $token) => $user->notify(new HostedInvitation($token)),
         );
 
         return $status === Password::RESET_LINK_SENT;

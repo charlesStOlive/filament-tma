@@ -8,6 +8,7 @@ use CharlesStOlive\FilamentTma\Models\Instance;
 use CharlesStOlive\FilamentTma\Support\HostedAccounts;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -64,19 +65,25 @@ class HostedUsersRelationManager extends RelationManager
                     ->schema([
                         TextInput::make('name')->label(__('filament-tma::instances.hosted.accounts.name'))->required()->maxLength(255),
                         TextInput::make('email')->label(__('filament-tma::instances.hosted.accounts.email'))->email()->required()->maxLength(255),
+                        Toggle::make('invite')->label(__('filament-tma::instances.hosted.accounts.invite'))->default(true),
                     ])
                     ->action(function (array $data, Action $action): void {
                         /** @var Instance $instance */
                         $instance = $this->getOwnerRecord();
 
                         try {
-                            HostedAccounts::create($instance, $data['name'], $data['email']);
+                            $account = HostedAccounts::create($instance, $data['name'], $data['email']);
                         } catch (ValidationException $e) {
                             Notification::make()->danger()->title($e->getMessage())->send();
                             $action->halt();
                         }
 
-                        Notification::make()->success()->title(__('filament-tma::instances.hosted.accounts.added', ['name' => $data['name']]))->send();
+                        $invited = $data['invite'] && HostedAccounts::invite($account->user);
+
+                        Notification::make()->success()
+                            ->title(__('filament-tma::instances.hosted.accounts.added', ['name' => $data['name']]))
+                            ->body($invited ? __('filament-tma::instances.hosted.accounts.link_sent', ['email' => $data['email']]) : null)
+                            ->send();
                     }),
             ])
             ->recordActions([
@@ -87,7 +94,7 @@ class HostedUsersRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalDescription(fn (HostedUser $record): string => __('filament-tma::instances.hosted.accounts.send_link_confirm', ['email' => $record->user->email]))
                     ->action(function (HostedUser $record): void {
-                        $sent = HostedAccounts::sendPasswordLink($record->user);
+                        $sent = HostedAccounts::invite($record->user);
 
                         Notification::make()
                             ->{$sent ? 'success' : 'warning'}()

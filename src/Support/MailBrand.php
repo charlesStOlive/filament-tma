@@ -3,6 +3,7 @@
 namespace CharlesStOlive\FilamentTma\Support;
 
 use Filament\Facades\Filament;
+use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
  * L'habillage des courriels du module (`resources/views/mail`) : le logo de l'application, la couleur d'un ticket et
@@ -96,20 +97,20 @@ final class MailBrand
         return sprintf('#%02X%02X%02X', $r, $g, $b);
     }
 
-    /** L'adresse de la section des notifications du profil, où chacun règle les siennes. */
-    public static function preferencesUrl(): ?string
+    /** L'adresse de la section des notifications du profil, où chacun règle les siennes, dans son panel. */
+    public static function preferencesUrl(?Authenticatable $user = null): ?string
     {
         if (! NoticeChannels::userChoice()) {
             return null;
         }
 
-        $url = rescue(fn (): ?string => Filament::getCurrentOrDefaultPanel()?->getProfileUrl(), null, false);
+        $url = rescue(fn (): ?string => Filament::getPanel(HostedPanel::idFor($user))->getProfileUrl(), null, false);
 
         return $url !== null ? $url.'#user-options-tma' : null;
     }
 
     /** @return array{logo: array{url: string, width: int, height: int}|null, name: string, color: string, on: string, tint: string, ink: string, preferences: ?string, font: string} */
-    public static function for(string $kind): array
+    public static function for(string $kind, ?Authenticatable $user = null): array
     {
         $color = self::color($kind);
 
@@ -120,7 +121,7 @@ final class MailBrand
             'on' => self::onColor($color),
             'tint' => self::tint($color),
             'ink' => self::ink($color),
-            'preferences' => self::preferencesUrl(),
+            'preferences' => self::preferencesUrl($user),
             'font' => self::FONT,
         ];
     }

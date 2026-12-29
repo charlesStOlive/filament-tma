@@ -81,7 +81,7 @@ class DailyDigest extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject(__('filament-tma::notifications.daily.subject', ['summary' => $summary]))
             ->view(['filament-tma::mail.digest', 'filament-tma::mail.digest-text'], [
-                'brand' => MailBrand::for('ticket'),
+                'brand' => MailBrand::for('ticket', $user),
                 'kicker' => __('filament-tma::notifications.daily.kicker', ['date' => Dates::format(now(), 'd/m/Y', $user)]),
                 'heading' => __('filament-tma::notifications.daily.title'),
                 'preheader' => ucfirst($summary).'.',

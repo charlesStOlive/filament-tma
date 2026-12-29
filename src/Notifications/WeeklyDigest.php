@@ -57,7 +57,7 @@ class WeeklyDigest extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject(trans_choice('filament-tma::notifications.weekly.subject', $count, ['n' => $count]))
             ->view(['filament-tma::mail.weekly', 'filament-tma::mail.weekly-text'], [
-                'brand' => MailBrand::for('task'),
+                'brand' => MailBrand::for('task', $user),
                 'kicker' => __('filament-tma::notifications.weekly.kicker'),
                 'heading' => __('filament-tma::notifications.weekly.title'),
                 'preheader' => __('filament-tma::notifications.weekly.intro'),

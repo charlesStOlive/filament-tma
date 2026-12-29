@@ -53,7 +53,7 @@ class NoticeNotification extends Notification implements ShouldQueue
             ->subject("[{$data['ref']}] {$headline} – {$heading}")
             ->view(['filament-tma::mail.notice', 'filament-tma::mail.notice-text'], [
                 // Ce qui attend la personne prend la couleur des tickets, même sur une tâche (une question du Support).
-                'brand' => MailBrand::for($tone === NoticeTone::Action ? 'ticket' : $kind),
+                'brand' => MailBrand::for($tone === NoticeTone::Action ? 'ticket' : $kind, $user),
                 'kind' => $kind,
                 'tone' => $tone->value,
                 'data' => $data,
