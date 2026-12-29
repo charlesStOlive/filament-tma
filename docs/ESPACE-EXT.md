@@ -1,8 +1,8 @@
 # Espace EXT : les clients sans application
 
-Spécification du 29/12/2026, validée le même jour. **Lots 1 à 3 codés** : droits
+Spécification du 29/12/2026, validée le même jour. **Lots 1 à 4 codés** : droits
 étanches (filament-permission-manager, `Support\IsolatedPanels`), point de vue (`Support\Viewpoint`), clients hébergés et
-panel `/ext`. Pas encore ouvert à un vrai client : ses notifications viennent au lot 4.
+panel `/ext`, notifications, invitation et aide. Restent la bascule entre les deux formules et `ext.notilac.fr`.
 
 ## Le but
 
@@ -85,8 +85,12 @@ client ; dans Filbreeze, il dépend de l'utilisateur. Chaque endroit est repris 
 écrans, widgets et mouvements restent les mêmes classes : **pas de copie pour EXT**.
 
 En pratique (`Support\Viewpoint`) : les écrans et les mots suivent `Viewpoint` ; le workflow suit son `Context`, qui prend le
-point de vue de son utilisateur ; le stockage, l'envoi et l'API gardent `Tma::isMaster()`. Encore à reprendre pour un client
-hébergé, au lot 4 : `Notifier`, `StaleReminders` et `Questions::addressees()`, qui ne préviennent que le Support.
+point de vue de son utilisateur ; le stockage, l'envoi et l'API gardent `Tma::isMaster()`.
+
+**Notifications.** Le Support et les personnes d'un client hébergé ont leur compte dans la même application : `Notifier`
+prend le point de vue de chaque destinataire (`Viewpoint::as()`, `enter()`), qui que soit l'auteur, pour les mots, le ton et
+le lien. Ce qu'une application cliente découvre en se synchronisant (tâche modifiée, temps saisi, question retirée) est dit
+au client hébergé par `NotifyFollowers`. Un brouillon ne se dit qu'à son côté ; un compte fermé ne reçoit rien.
 
 **Client hébergé.** La fiche « Application cliente » gagne un type : *application* (comme aujourd'hui) ou *hébergé*. Un
 client hébergé a un identifiant, une société du CRM et un préfixe de numéro (`ABC-0001`), mais ni adresse, ni jeton, ni
@@ -117,12 +121,13 @@ destinataire, pas de la page d'où part l'envoi.
 - `ExtPanelProvider` : le plugin TMA, le profil, le tableau de bord. Rien d'autre n'y est enregistré (ni CRM, ni Qonto,
   ni IA).
 - Les comptes se créent sur la fiche du client hébergé, onglet « Utilisateurs EXT » : nom, e-mail, rôle EXT, invitation
-  par courriel pour choisir son mot de passe. Désactiver un compte lui ferme l'accès sans effacer ses messages. En
-  attendant l'invitation (lot 4), « Envoyer le lien de mot de passe » envoie le courriel ordinaire de Filament.
+  par courriel pour choisir son mot de passe. Désactiver un compte lui ferme l'accès sans effacer ses messages. L'invitation
+  (`HostedInvitation`) part à la création du compte, ou par « Envoyer l'invitation » ; son lien expire comme celui du mot de
+  passe oublié (60 minutes).
 - Double authentification obligatoire dans `/ext`, par courriel d'office ; l'administrateur qui regarde l'a aussi.
 - On n'entre que par les panels : filbreeze ferme les routes de connexion de Fortify (`Fortify::ignoreRoutes()`), qui
   ouvraient une session sans la double authentification.
-- L'aide : seulement les pages du TMA utiles à un client, pas tout le centre d'aide.
+- L'aide : seulement les pages du TMA utiles à un client (`Help::CLIENT_PAGES`), pas le centre d'aide.
 - Le rôle EXT créé par une migration : `forceFill(['panel' => 'ext'])`, car `Role::create()` ignore en silence une colonne
   ajoutée dans le même processus.
 - L'adresse du panel est réglable (`EXT_DOMAIN`), pour passer à `ext.notilac.fr` sans reprendre le code.
@@ -156,7 +161,8 @@ a un essai à blanc, qui liste les personnes sans correspondance, et ne supprime
 
 - **Lot 2** : les tests TMA existants passent sans changer ce qu'ils attendent. `ViewpointTest` (filbreeze) refuse un écran
   qui demanderait `Tma::isMaster()` au lieu de `Viewpoint`.
-- **Lot 3** : `HostedClientTest` (filbreeze) tient la parité, l'étanchéité et la lecture seule.
+- **Lot 3** : `HostedClientTest` (filbreeze) tient la parité, l'étanchéité, la lecture seule et l'aide.
+- **Lot 4** : `HostedNotificationsTest` (filbreeze).
 - **Parité** : un même scénario (créer, transmettre, répondre, confirmer, noter) se joue dans une application cliente et
   dans EXT, et doit donner les mêmes actions et le même résultat. C'est ce qui garantit qu'une évolution arrive des deux
   côtés.

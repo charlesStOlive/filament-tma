@@ -106,7 +106,7 @@ class ProjectResource extends Resource implements HasKnowledgeBase
     /** Le menu d'aide de la page : les projets, leurs tâches, le temps passé. */
     public static function getDocumentation(): array|string
     {
-        return ['tma.projets', 'tma.taches', 'tma.temps'];
+        return Help::menu(['tma.projets', 'tma.taches', 'tma.temps']);
     }
 
     public static function form(Schema $schema): Schema

@@ -19,6 +19,7 @@ use CharlesStOlive\FilamentTma\States\Task\TaskDone;
 use CharlesStOlive\FilamentTma\States\Task\TaskDraft;
 use CharlesStOlive\FilamentTma\Support\Dates;
 use CharlesStOlive\FilamentTma\Support\Duration;
+use CharlesStOlive\FilamentTma\Support\Help;
 use CharlesStOlive\FilamentTma\Support\Html;
 use CharlesStOlive\FilamentTma\Support\Orthography;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
@@ -135,7 +136,7 @@ class TaskResource extends Resource implements HasKnowledgeBase
     /** Le menu d'aide de la page : les tâches projet, leur chronologie, le temps passé. */
     public static function getDocumentation(): array|string
     {
-        return ['tma.taches', 'tma.taches.publication', 'tma.chronologie', 'tma.temps'];
+        return Help::menu(['tma.taches', 'tma.taches.publication', 'tma.chronologie', 'tma.temps']);
     }
 
     public static function form(Schema $schema): Schema

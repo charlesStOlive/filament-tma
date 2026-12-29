@@ -23,6 +23,7 @@ use CharlesStOlive\FilamentTma\States\Ticket\TicketState;
 use CharlesStOlive\FilamentTma\Support\ClientLinks;
 use CharlesStOlive\FilamentTma\Support\Clipboard;
 use CharlesStOlive\FilamentTma\Support\Duration;
+use CharlesStOlive\FilamentTma\Support\Help;
 use CharlesStOlive\FilamentTma\Support\Orthography;
 use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\Tma;
@@ -156,7 +157,7 @@ class TicketResource extends Resource implements HasKnowledgeBase
     /** Le menu d'aide de la page : les tickets, leur chronologie, et ce qu'il faut comprendre du module. */
     public static function getDocumentation(): array|string
     {
-        return ['tma.tickets', 'tma.comprendre.la-main', 'tma.chronologie', 'tma.tickets.cloture-automatique', 'tma.comprendre'];
+        return Help::menu(['tma.tickets', 'tma.comprendre.la-main', 'tma.chronologie', 'tma.tickets.cloture-automatique', 'tma.comprendre']);
     }
 
     public static function form(Schema $schema): Schema
