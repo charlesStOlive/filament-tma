@@ -51,7 +51,7 @@ class PushToInstance implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     public function handle(): void
     {
-        $instance = Instance::query()->active()->where('uid', $this->ticket->clientInstanceUid())->firstOrFail();
+        $instance = Instance::query()->connected()->where('uid', $this->ticket->clientInstanceUid())->firstOrFail();
         $client = new InstanceClient($instance);
         $ticket = $this->ticket->refresh();
 

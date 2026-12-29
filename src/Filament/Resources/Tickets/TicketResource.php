@@ -197,7 +197,7 @@ class TicketResource extends Resource implements HasKnowledgeBase
                     }),
                 TextColumn::make('assignee.name')->label(__('filament-tma::common.support_contact'))->placeholder('—')->toggleable(),
                 TextColumn::make('sync_status')->label(__('filament-tma::common.sync'))->badge()
-                    ->visible(fn (): bool => Viewpoint::isSupport() || Viewpoint::serviceDeskAvailable())
+                    ->visible(fn (): bool => Viewpoint::isSupport() || Tma::serviceDeskAvailable())
                     ->toggleable(isToggledHiddenByDefault: true),
                 // Le temps d'un ticket en unité automatique, la somme des tickets filtrés dans l'unité des sommes
                 // (`time.display_unit`), comme partout ailleurs.
@@ -230,7 +230,7 @@ class TicketResource extends Resource implements HasKnowledgeBase
                     ->visible(fn (): bool => Viewpoint::isSupport())
                     ->options(fn (): array => Instance::query()->orderBy('name')->pluck('name', 'uid')->all()),
                 SelectFilter::make('sync_status')->label(__('filament-tma::common.sync'))->options(SyncStatus::class)
-                    ->visible(fn (): bool => Viewpoint::isSupport() || Viewpoint::serviceDeskAvailable()),
+                    ->visible(fn (): bool => Viewpoint::isSupport() || Tma::serviceDeskAvailable()),
             ])
             ->recordActions([
                 ViewAction::make(),
@@ -258,11 +258,11 @@ class TicketResource extends Resource implements HasKnowledgeBase
 
     /**
      * Dans une application cliente, chacun voit d'abord ses propres demandes. Pas un membre du Support : il n'y
-     * demande rien, il traite celles de tous.
+     * demande rien, il traite celles de tous. Ni qui regarde le panel d'un client.
      */
     public static function showsOwnRequestsFirst(): bool
     {
-        return Viewpoint::isClient() && Agent::for(auth()->user()) === null;
+        return Viewpoint::isClient() && Viewpoint::mayWrite() && Agent::for(auth()->user()) === null;
     }
 
     /**

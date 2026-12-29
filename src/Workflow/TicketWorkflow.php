@@ -176,7 +176,7 @@ class TicketWorkflow
     /** Côté Support : un membre du Support (`tma.ticket.handle`), ou un membre relié qui agit depuis un client. */
     private function isSupport(Ticket $ticket, Context $context): bool
     {
-        return $context->isAgent() || ($context->user !== null && TmaGate::allows($context->user, TmaGate::HANDLE, $ticket));
+        return $context->isAgent() || ($context->fromMaster && $context->user !== null && TmaGate::allows($context->user, TmaGate::HANDLE, $ticket));
     }
 
     /**
@@ -187,7 +187,8 @@ class TicketWorkflow
     {
         $context = $context->forSubject($ticket);
 
-        if ($ticket->state->isFinal() || $context->isAgent() || $context->actor === null) {
+        // Un acteur jamais enregistré : qui regarde le panel d'un client (`Viewpoint::mayWrite()`).
+        if ($ticket->state->isFinal() || $context->isAgent() || ! $context->actor?->exists) {
             return false;
         }
 

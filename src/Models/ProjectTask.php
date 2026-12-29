@@ -5,8 +5,10 @@ namespace CharlesStOlive\FilamentTma\Models;
 use CharlesStOlive\FilamentTma\Contracts\Trackable;
 use CharlesStOlive\FilamentTma\Enums\Side;
 use CharlesStOlive\FilamentTma\Enums\SyncStatus;
+use CharlesStOlive\FilamentTma\Models\Concerns\BelongsToClient;
 use CharlesStOlive\FilamentTma\Models\Concerns\HasAttachments;
 use CharlesStOlive\FilamentTma\Models\Concerns\IsTrackable;
+use CharlesStOlive\FilamentTma\Models\Scopes\ClientScope;
 use CharlesStOlive\FilamentTma\States\Task\TaskCancelled;
 use CharlesStOlive\FilamentTma\States\Task\TaskDraft;
 use CharlesStOlive\FilamentTma\States\Task\TaskState;
@@ -46,6 +48,7 @@ use Spatie\ModelStates\HasStates;
  */
 class ProjectTask extends Model implements HasMedia, HasRichContent, Trackable
 {
+    use BelongsToClient;
     use HasAttachments;
     use HasStates;
     use HasUlids;
@@ -78,6 +81,17 @@ class ProjectTask extends Model implements HasMedia, HasRichContent, Trackable
             'synced_at' => 'datetime',
             'time_by_month' => 'array',
         ];
+    }
+
+    public function clientColumn(): ?string
+    {
+        return 'target_instance_uid';
+    }
+
+    /** Un client ne voit pas une tâche avant sa publication. */
+    public function limitToClient(Builder $query, string $uid): void
+    {
+        $query->where($query->qualifyColumn('target_instance_uid'), $uid)->where($query->qualifyColumn('state'), '!=', 'draft');
     }
 
     public function uniqueIds(): array
@@ -113,7 +127,8 @@ class ProjectTask extends Model implements HasMedia, HasRichContent, Trackable
         $prefix = (string) config('filament-tma.instance.task_prefix', 'T');
 
         return DB::transaction(function () use ($prefix): string {
-            $last = static::withTrashed()->where('number', 'like', $prefix.'-%')->lockForUpdate()->orderByDesc('id')->value('number');
+            // Le compteur est commun à tous les clients.
+            $last = static::withoutGlobalScope(ClientScope::class)->withTrashed()->where('number', 'like', $prefix.'-%')->lockForUpdate()->orderByDesc('id')->value('number');
             $next = $last !== null && preg_match('/(\d+)$/', $last, $m) ? ((int) $m[1]) + 1 : 1;
 
             return $prefix.'-'.str_pad((string) $next, 4, '0', STR_PAD_LEFT);

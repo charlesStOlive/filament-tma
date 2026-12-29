@@ -14,6 +14,7 @@ class EditInstance extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            InstanceResource::observeAction(),
             InstanceResource::setupClientAction(),
             InstanceResource::pingAction(),
             InstanceResource::usersAction(),

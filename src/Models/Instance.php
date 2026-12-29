@@ -2,6 +2,8 @@
 
 namespace CharlesStOlive\FilamentTma\Models;
 
+use CharlesStOlive\FilamentTma\Models\Scopes\ClientScope;
+use CharlesStOlive\FilamentTma\Support\HostedClients;
 use CharlesStOlive\FilamentTma\Support\ServiceAccount;
 use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\Tma;
@@ -20,7 +22,9 @@ use Illuminate\Support\Str;
  * @property string $uid
  * @property string $name
  * @property string|null $short_name le nom court du client (« EDM »), voir `Support\Terms`
- * @property string $url
+ * @property bool $is_hosted un client sans application, hébergé ici (docs/ESPACE-EXT.md) : ni adresse, ni jeton, ni envoi
+ * @property string|null $ticket_prefix hébergé : le début des numéros de ses demandes
+ * @property string|null $url
  * @property string|null $panel_url son panneau tel que le navigateur l'ouvre (`panelUrl()`)
  * @property string|null $token
  * @property bool $is_active
@@ -38,6 +42,7 @@ class Instance extends Model
         return [
             'token' => 'encrypted',
             'is_active' => 'boolean',
+            'is_hosted' => 'boolean',
             'last_seen_at' => 'datetime',
             'last_pushed_at' => 'datetime',
         ];
@@ -45,8 +50,14 @@ class Instance extends Model
 
     protected static function booted(): void
     {
-        static::saved(fn () => Terms::flush());
-        static::deleted(fn () => Terms::flush());
+        static::addGlobalScope(new ClientScope);
+
+        $flush = function (): void {
+            Terms::flush();
+            HostedClients::flush();
+        };
+        static::saved($flush);
+        static::deleted($flush);
     }
 
     public function client(): MorphTo
@@ -62,6 +73,27 @@ class Instance extends Model
     public function agentLinks(): HasMany
     {
         return $this->hasMany(AgentLink::class);
+    }
+
+    /** Les comptes des personnes d'un client hébergé. */
+    public function hostedUsers(): HasMany
+    {
+        return $this->hasMany(HostedUser::class);
+    }
+
+    /** Une personne d'un client hébergé ne lit que la fiche de son client (`Scopes\ClientScope`). */
+    public function limitToClient(Builder $query, string $uid): void
+    {
+        $query->where($query->qualifyColumn('uid'), $uid);
+    }
+
+    /** @param  array<int, string>  $hosted */
+    public function hideFromSupport(Builder $query, array $hosted): void {}
+
+    /** Les applications avec qui le maître échange : actives, et pas un client hébergé. */
+    public function scopeConnected(Builder $query): Builder
+    {
+        return $query->where('is_active', true)->where('is_hosted', false);
     }
 
     public function scopeActive(Builder $query): Builder
@@ -107,7 +139,7 @@ class Instance extends Model
 
     public function apiUrl(string $path = ''): string
     {
-        return rtrim($this->url, '/').'/api/tma/v1/'.ltrim($path, '/');
+        return rtrim((string) $this->url, '/').'/api/tma/v1/'.ltrim($path, '/');
     }
 
     /**
@@ -117,6 +149,6 @@ class Instance extends Model
      */
     public function panelUrl(): string
     {
-        return filled($this->panel_url) ? rtrim($this->panel_url, '/') : rtrim($this->url, '/').'/admin';
+        return filled($this->panel_url) ? rtrim($this->panel_url, '/') : rtrim((string) $this->url, '/').'/admin';
     }
 }

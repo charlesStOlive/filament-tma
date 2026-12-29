@@ -67,6 +67,11 @@ final class TmaGate
 
     public static function allows(?Authenticatable $user, string $action, ?Model $record = null): bool
     {
+        // Qui regarde le panel d'un client n'y fait rien ; il voit les temps, comme lui.
+        if ($action !== self::TIME_REPORT && $user !== null && ! Viewpoint::mayWrite($user)) {
+            return false;
+        }
+
         $ability = self::ability($action, $record);
 
         if (! Gate::has($ability)) {

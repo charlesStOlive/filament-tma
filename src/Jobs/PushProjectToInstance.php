@@ -53,7 +53,7 @@ class PushProjectToInstance implements ShouldBeUniqueUntilProcessing, ShouldQueu
     public function handle(): void
     {
         $project = $this->project->refresh();
-        $instance = Instance::query()->active()->where('uid', $this->from ?? $project->target_instance_uid)->first();
+        $instance = Instance::query()->connected()->where('uid', $this->from ?? $project->target_instance_uid)->first();
 
         if ($instance === null) {
             return;

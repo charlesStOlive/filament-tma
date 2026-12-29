@@ -102,6 +102,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Clients hébergés (mode maître)
+    |--------------------------------------------------------------------------
+    |
+    | Un client sans application a ses comptes ici, dans un panel à lui (docs/ESPACE-EXT.md). panel : l'identifiant de ce
+    | panel, qui enregistre aussi `FilamentTmaPlugin` ; null, pas de client hébergé. role : le rôle donné aux comptes créés
+    | sur la fiche d'un client.
+    |
+    */
+
+    'hosted' => [
+        'panel' => null,
+        'role' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Temps
     |--------------------------------------------------------------------------
     |

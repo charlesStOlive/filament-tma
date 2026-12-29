@@ -36,6 +36,7 @@ use CharlesStOlive\FilamentTma\Models\Notice;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Support\Attachments;
+use CharlesStOlive\FilamentTma\Support\HostedClients;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
 use CharlesStOlive\FilamentTma\Workflow\TaskWorkflow;
 use CharlesStOlive\FilamentTma\Workflow\TicketWorkflow;
@@ -89,11 +90,13 @@ class FilamentTmaServiceProvider extends PackageServiceProvider
                 'add_panel_url_to_tma_instances_table',
                 'drop_tma_allowances_and_audits_tables',
                 'add_non_billable_to_tma_tickets_and_tasks',
+                'add_hosting_to_tma_instances_table',
             ]);
     }
 
     public function packageRegistered(): void
     {
+        $this->app->scoped(HostedClients::class);
         $this->app->singleton(TicketWorkflow::class);
         $this->app->singleton(Timeline::class);
         $this->app->singleton(TaskWorkflow::class);

@@ -31,6 +31,12 @@ class AgentsRelationManager extends RelationManager
         return __('filament-tma::instances.agents.heading');
     }
 
+    /** Un client hébergé n'a pas d'application où intervenir. */
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return ! $ownerRecord->is_hosted && parent::canViewForRecord($ownerRecord, $pageClass);
+    }
+
     public function isReadOnly(): bool
     {
         return false;

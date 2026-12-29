@@ -250,7 +250,7 @@ class MySupportWidget extends TableWidget
     /** Les tickets en cours (`TicketState::active()`) dont la personne est destinataire, principale ou secondaire. */
     public static function tickets(?Authenticatable $user): Builder
     {
-        $mine = Actor::idsFor($user);
+        $mine = Actor::idsSeenBy($user);
 
         return Ticket::query()
             ->whereIn('state', TicketState::active())
@@ -262,7 +262,7 @@ class MySupportWidget extends TableWidget
     public static function projects(?Authenticatable $user): Builder
     {
         return Project::query()
-            ->involving(Actor::idsFor($user))
+            ->involving(Actor::idsSeenBy($user))
             ->ongoing()
             ->with(['targetInstance', 'tasks'])
             ->withCount(['ongoingTasks as ongoing_tasks_count'])
@@ -282,7 +282,7 @@ class MySupportWidget extends TableWidget
     {
         return ProjectTask::query()
             ->where('state', TaskInProgress::getMorphClass())
-            ->whereHas('project', fn (Builder $project): Builder => $project->involving(Actor::idsFor($user)));
+            ->whereHas('project', fn (Builder $project): Builder => $project->involving(Actor::idsSeenBy($user)));
     }
 
     /** Ceux qui attendent la personne d'abord (`Ticket::awaiting()`), puis les plus récemment actifs. */

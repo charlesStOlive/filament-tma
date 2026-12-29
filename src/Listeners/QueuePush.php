@@ -20,7 +20,7 @@ use CharlesStOlive\FilamentTma\Support\Tma;
 
 /**
  * Côté maître : tout changement d'un ticket du Support, ou d'une tâche publiée, part vers son application
- * cliente. Ce qui vient
+ * cliente ; un client hébergé le voit ici, rien ne part. Ce qui vient
  * d'elle par l'API n'y retourne pas : elle a déjà recopié la réponse.
  */
 class QueuePush
@@ -45,7 +45,7 @@ class QueuePush
             return;
         }
 
-        if (! Instance::query()->active()->where('uid', $ticket->clientInstanceUid())->exists()) {
+        if (! Instance::query()->connected()->where('uid', $ticket->clientInstanceUid())->exists()) {
             return;
         }
 

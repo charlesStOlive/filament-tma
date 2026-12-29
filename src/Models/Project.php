@@ -3,8 +3,10 @@
 namespace CharlesStOlive\FilamentTma\Models;
 
 use CharlesStOlive\FilamentTma\Jobs\PushProjectToInstance;
+use CharlesStOlive\FilamentTma\Models\Concerns\BelongsToClient;
 use CharlesStOlive\FilamentTma\States\Task\TaskInProgress;
 use CharlesStOlive\FilamentTma\Support\Duration;
+use CharlesStOlive\FilamentTma\Support\HostedClients;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Sync\TimeTotals;
@@ -40,6 +42,7 @@ use Illuminate\Support\Collection;
  */
 class Project extends Model
 {
+    use BelongsToClient;
     use HasUlids;
     use SoftDeletes;
 
@@ -53,6 +56,11 @@ class Project extends Model
             'estimate_min_days' => 'float',
             'estimate_max_days' => 'float',
         ];
+    }
+
+    public function clientColumn(): ?string
+    {
+        return 'target_instance_uid';
     }
 
     public function uniqueIds(): array
@@ -79,11 +87,11 @@ class Project extends Model
 
     /**
      * Dans le maître, le projet part chez son client, par la file (`Jobs\PushProjectToInstance`) ; avec `$from`, il est
-     * retiré de cette application-là. Un envoi qui échoue ne fait pas échouer l'action de l'utilisateur.
+     * retiré de cette application-là. Un client hébergé le voit ici : rien ne part. Un envoi qui échoue ne fait pas échouer l'action de l'utilisateur.
      */
     public function pushToClient(?string $from = null): void
     {
-        if (! Tma::isMaster()) {
+        if (! Tma::isMaster() || HostedClients::isHosted($from ?? $this->target_instance_uid)) {
             return;
         }
 

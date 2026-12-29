@@ -101,7 +101,7 @@ class TicketInfolist
                         ->visible(fn (Ticket $record): bool => Commit::forTicket($record)->isNotEmpty()),
                     TextEntry::make('sync_status')->label(__('filament-tma::common.sync'))->badge()
                         ->hintAction(Help::action('tma.synchronisation.erreurs', __('filament-tma::common.status_help')))
-                        ->visible(fn (Ticket $record): bool => $record->isShared())
+                        ->visible(fn (Ticket $record): bool => $record->hasRemoteCopy())
                         ->helperText(fn (Ticket $record): ?string => $record->last_sync_error),
                     TextEntry::make('created_at')->label(__('filament-tma::tickets.created_at'))->dateTime('d/m/Y H:i'),
                     TextEntry::make('last_activity_at')->label(__('filament-tma::common.last_activity'))->since(),

@@ -2,6 +2,7 @@
 
 namespace CharlesStOlive\FilamentTma\Models;
 
+use CharlesStOlive\FilamentTma\Support\HostedClients;
 use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\Viewpoint;
@@ -51,21 +52,40 @@ class Actor extends Model
             ->all();
     }
 
+    /**
+     * Les acteurs dont une personne voit les affaires dans ses listes : elle-même ; tout un client hébergé, pour qui
+     * regarde son panel sans y avoir de compte. Ne dit pas qui elle est : une note privée suit `idsFor()`.
+     *
+     * @return array<int, int>
+     */
+    public static function idsSeenBy(?Authenticatable $user): array
+    {
+        return $user === null || Viewpoint::mayWrite($user) ? self::idsFor($user)
+            : static::query()->where('instance_uid', Viewpoint::instanceUid($user))->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+    }
+
     /** L'acteur d'un utilisateur de cette application (créé au besoin, nom et e-mail mis à jour). */
     public static function forUser(Authenticatable $user): self
     {
-        return self::fromInstance(
-            Viewpoint::instanceUid($user),
-            (string) $user->getAuthIdentifier(),
-            (string) ($user->name ?? $user->email ?? $user->getAuthIdentifier()),
-            $user->email ?? null,
-            $user->getAuthIdentifier(),
-        );
+        $name = (string) ($user->name ?? $user->email ?? $user->getAuthIdentifier());
+
+        // Qui regarde le panel d'un client n'est pas l'une de ses personnes : rien ne s'enregistre.
+        if (! Viewpoint::mayWrite($user)) {
+            return new self([
+                'instance_uid' => Viewpoint::instanceUid($user), 'remote_id' => (string) $user->getAuthIdentifier(),
+                'name' => $name, 'email' => $user->email ?? null,
+            ]);
+        }
+
+        return self::fromInstance(Viewpoint::instanceUid($user), (string) $user->getAuthIdentifier(), $name, $user->email ?? null, $user->getAuthIdentifier());
     }
 
     /** L'acteur d'un utilisateur d'une installation donnée, tel qu'elle le décrit. */
     public static function fromInstance(string $instanceUid, string $remoteId, string $name, ?string $email = null, int|string|null $userId = null): self
     {
+        // Une personne d'un client hébergé a son compte ici.
+        $userId ??= HostedClients::hasUser($instanceUid, $remoteId) ? (int) $remoteId : null;
+
         $actor = self::firstOrNew(['instance_uid' => $instanceUid, 'remote_id' => $remoteId]);
         $actor->fill(['name' => $name, 'email' => $email, 'user_id' => $userId ?? $actor->user_id]);
 

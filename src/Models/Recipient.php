@@ -3,6 +3,7 @@
 namespace CharlesStOlive\FilamentTma\Models;
 
 use CharlesStOlive\FilamentTma\Enums\RecipientRole;
+use CharlesStOlive\FilamentTma\Models\Concerns\BelongsToClient;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  */
 class Recipient extends Model
 {
+    use BelongsToClient;
+
     protected $table = 'tma_recipients';
 
     protected $guarded = [];

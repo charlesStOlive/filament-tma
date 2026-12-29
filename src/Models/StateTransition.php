@@ -3,7 +3,8 @@
 namespace CharlesStOlive\FilamentTma\Models;
 
 use CharlesStOlive\FilamentTma\Enums\Origin;
-use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Models\Concerns\BelongsToClient;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  */
 class StateTransition extends Model
 {
+    use BelongsToClient;
+
     public const UPDATED_AT = null;
 
     use HasUlids;
@@ -45,7 +48,7 @@ class StateTransition extends Model
     protected static function booted(): void
     {
         static::creating(function (StateTransition $transition): void {
-            $transition->origin_instance_uid ??= Tma::instanceUid();
+            $transition->origin_instance_uid ??= Viewpoint::instanceUid();
         });
     }
 

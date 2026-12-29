@@ -109,7 +109,7 @@ class TaskInfolist
             Section::make()->compact()->columnSpanFull()->schema([
                 TextEntry::make('sync_status')->label(__('filament-tma::common.sync'))->badge()
                     ->hintAction(Help::action('tma.synchronisation.erreurs', __('filament-tma::common.status_help')))
-                    ->visible(fn (ProjectTask $record): bool => $record->isShared())
+                    ->visible(fn (ProjectTask $record): bool => $record->hasRemoteCopy())
                     ->helperText(fn (ProjectTask $record): ?string => $record->last_sync_error),
                 TextEntry::make('last_activity_at')->label(__('filament-tma::common.last_activity'))->since(),
             ]),

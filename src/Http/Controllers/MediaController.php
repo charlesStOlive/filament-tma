@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Le téléchargement d'un fichier d'un ticket ou d'une entrée, avec contrôle à chaque fois (CDC §17.3) : on doit
- * pouvoir voir le ticket ; l'entrée ne doit pas avoir été supprimée.
+ * pouvoir voir le ticket ; l'entrée ne doit pas avoir été supprimée, ni être la note privée d'un autre.
  * Les fichiers sont sur un disque privé : il n'y a pas d'autre chemin vers eux.
  */
 class MediaController
@@ -33,6 +33,8 @@ class MediaController
         abort_if($policy !== null && ! Gate::forUser($user)->allows('view', $ticket), 403);
 
         abort_if($owner instanceof Entry && $owner->trashed(), 404);
+        // Le fichier d'une note privée se cache comme elle.
+        abort_if($owner instanceof Entry && ! $owner->isVisibleTo($user), 403);
 
         $inline = $request->boolean('inline') && str_starts_with((string) $media->mime_type, 'image/');
 

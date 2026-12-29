@@ -8,7 +8,6 @@ use CharlesStOlive\FilamentTma\Models\Entry;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Workflow\Questions;
-use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -41,7 +40,7 @@ final class Digest
             'since' => $since,
             'late' => $since !== null && now()->diffInDays($since, true) > $lateAfter
                 || ($item instanceof ProjectTask && $item->due_on?->isPast()),
-            'url' => rescue(fn () => $item instanceof Ticket ? TicketUrl::view($item) : null, null, false),
+            'url' => rescue(fn () => $item instanceof Ticket ? TicketUrl::view($item, $user) : null, null, false),
             'closes_on' => $item instanceof Ticket ? self::closesOn($item) : null,
         ];
 
@@ -77,7 +76,7 @@ final class Digest
             'state' => __('filament-tma::common.support_question'),
             'since' => $question->created_at,
             'late' => now()->diffInDays($question->created_at, true) > $lateAfter,
-            'url' => rescue(fn (): string => TaskResource::getUrl('view', ['record' => $question->subject], panel: Filament::getCurrentOrDefaultPanel()?->getId()).'#tma-entry-'.$question->getKey(), null, false),
+            'url' => rescue(fn (): string => TaskResource::getUrl('view', ['record' => $question->subject], panel: HostedPanel::idFor($user)).'#tma-entry-'.$question->getKey(), null, false),
             'closes_on' => null,
             'lines' => [[
                 'line' => __('filament-tma::notifications.digest.asks', ['who' => $question->author === null ? __('filament-tma::notifications.the_support')

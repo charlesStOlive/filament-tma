@@ -89,7 +89,7 @@ class ViewTask extends ViewRecord
                 Action::make('resync')
                     ->label(__('filament-tma::common.resend_to_application'))
                     ->icon('heroicon-m-arrow-path')
-                    ->visible(fn (ProjectTask $record): bool => Viewpoint::isSupport() && $record->isShared() && TmaGate::allows(auth()->user(), TmaGate::SYNC, $record))
+                    ->visible(fn (ProjectTask $record): bool => Viewpoint::isSupport() && $record->hasRemoteCopy() && TmaGate::allows(auth()->user(), TmaGate::SYNC, $record))
                     ->action(function (ProjectTask $record): void {
                         $record->forceFill(['sync_status' => SyncStatus::Pending])->saveQuietly();
                         rescue(function () use ($record): void {

@@ -79,7 +79,7 @@ class ViewTicket extends ViewRecord
             ->label(__('filament-tma::common.resend_to_application'))
             ->icon('heroicon-m-arrow-path')
             ->visible(fn (Ticket $record): bool => Viewpoint::isSupport()
-                && $record->isShared()
+                && $record->hasRemoteCopy()
                 && TmaGate::allows(auth()->user(), TmaGate::SYNC, $record))
             ->action(function (Ticket $record): void {
                 $record->forceFill(['sync_status' => SyncStatus::Pending])->saveQuietly();

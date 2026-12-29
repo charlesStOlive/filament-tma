@@ -4,15 +4,14 @@ namespace CharlesStOlive\FilamentTma\Support;
 
 use CharlesStOlive\FilamentTma\Filament\Resources\Tickets\TicketResource;
 use CharlesStOlive\FilamentTma\Models\Ticket;
-use Filament\Facades\Filament;
+use Illuminate\Contracts\Auth\Authenticatable;
 
 /** L'adresse de la fiche d'un ticket, aussi hors d'une requête Filament (e-mail, commande). */
 final class TicketUrl
 {
-    public static function view(Ticket $ticket): string
+    /** Dans le panel de `$reader`, à qui l'adresse est destinée (`HostedPanel::idFor()`). */
+    public static function view(Ticket $ticket, ?Authenticatable $reader = null): string
     {
-        $panel = Filament::getCurrentOrDefaultPanel();
-
-        return TicketResource::getUrl('view', ['record' => $ticket], panel: $panel?->getId());
+        return TicketResource::getUrl('view', ['record' => $ticket], panel: HostedPanel::idFor($reader));
     }
 }

@@ -104,7 +104,7 @@ final class Resync
         $count = 0;
 
         foreach ($subjects as $subject) {
-            if (! $subject->isShared()) {
+            if (! $subject->hasRemoteCopy()) {
                 continue;
             }
 
@@ -143,6 +143,10 @@ final class Resync
         $count = 0;
 
         foreach ($projects as $project) {
+            if (HostedClients::isHosted($project->target_instance_uid)) {
+                continue;
+            }
+
             $project->pushToClient();
             $count++;
         }
@@ -153,6 +157,6 @@ final class Resync
     /** @return Collection<int, Instance> */
     private static function instances(?Instance $instance): Collection
     {
-        return $instance !== null ? collect([$instance]) : Instance::query()->active()->get();
+        return $instance !== null ? collect([$instance]) : Instance::query()->connected()->get();
     }
 }

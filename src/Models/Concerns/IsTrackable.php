@@ -8,6 +8,7 @@ use CharlesStOlive\FilamentTma\Models\Entry;
 use CharlesStOlive\FilamentTma\Models\Recipient;
 use CharlesStOlive\FilamentTma\Models\StateTransition;
 use CharlesStOlive\FilamentTma\Models\TimeEntry;
+use CharlesStOlive\FilamentTma\Support\HostedClients;
 use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -47,6 +48,11 @@ trait IsTrackable
     public function timeEntries(): MorphMany
     {
         return $this->morphMany(TimeEntry::class, 'subject');
+    }
+
+    public function hasRemoteCopy(): bool
+    {
+        return $this->isShared() && ! HostedClients::isHosted($this->clientInstanceUid());
     }
 
     public function isNonBillable(): bool

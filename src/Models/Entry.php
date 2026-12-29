@@ -5,9 +5,12 @@ namespace CharlesStOlive\FilamentTma\Models;
 use CharlesStOlive\FilamentTma\Contracts\Trackable;
 use CharlesStOlive\FilamentTma\Enums\EntryType;
 use CharlesStOlive\FilamentTma\Enums\Origin;
+use CharlesStOlive\FilamentTma\Models\Concerns\BelongsToClient;
 use CharlesStOlive\FilamentTma\Models\Concerns\HasAttachments;
+use CharlesStOlive\FilamentTma\Models\Scopes\ClientScope;
 use CharlesStOlive\FilamentTma\Support\Html;
 use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Filament\Forms\Components\RichEditor\FileAttachmentProviders\SpatieMediaLibraryFileAttachmentProvider;
 use Filament\Forms\Components\RichEditor\Models\Concerns\InteractsWithRichContent;
 use Filament\Forms\Components\RichEditor\Models\Contracts\HasRichContent;
@@ -42,6 +45,7 @@ use Spatie\MediaLibrary\HasMedia;
  */
 class Entry extends Model implements HasMedia, HasRichContent
 {
+    use BelongsToClient;
     use HasAttachments;
     use HasUlids;
     use InteractsWithRichContent;
@@ -72,7 +76,7 @@ class Entry extends Model implements HasMedia, HasRichContent
     protected static function booted(): void
     {
         static::creating(function (Entry $entry): void {
-            $entry->origin_instance_uid ??= Tma::instanceUid();
+            $entry->origin_instance_uid ??= Viewpoint::instanceUid();
 
             if ($entry->type === EntryType::Note && $entry->number === null) {
                 $entry->number = static::nextNoteNumber($entry->subject_type, $entry->subject_id);
@@ -89,7 +93,7 @@ class Entry extends Model implements HasMedia, HasRichContent
     /** Le numéro de la prochaine note d'un ticket : une note supprimée garde le sien. */
     public static function nextNoteNumber(string $subjectType, int|string $subjectId): int
     {
-        return (int) static::withTrashed()
+        return (int) static::withoutGlobalScope(ClientScope::class)->withTrashed()
             ->where('subject_type', $subjectType)
             ->where('subject_id', $subjectId)
             ->where('type', EntryType::Note->value)

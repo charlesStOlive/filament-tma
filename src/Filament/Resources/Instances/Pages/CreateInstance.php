@@ -14,10 +14,12 @@ class CreateInstance extends CreateRecord
         return InstanceData::withClientType($data);
     }
 
-    /** L'application a son propre compte de service dès sa création : on ne choisit jamais un utilisateur. */
+    /** L'application a son propre compte de service dès sa création : on ne choisit jamais un utilisateur. Un client hébergé n'appelle pas. */
     protected function afterCreate(): void
     {
-        $this->getRecord()->ensureServiceAccount();
+        if (! $this->getRecord()->is_hosted) {
+            $this->getRecord()->ensureServiceAccount();
+        }
     }
 
     /** Directement sur sa fiche, où « Configuration de l'application » attend. */

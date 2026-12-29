@@ -35,6 +35,9 @@ interface Trackable
 
     public function timeEntries(): MorphMany;
 
+    /** Sa copie vit chez son client : partagé, et son client a une application (un client hébergé le voit ici). */
+    public function hasRemoteCopy(): bool;
+
     /** L'option « Non facturable » : tout son temps l'est. Elle ne dépend pas de son état. */
     public function isNonBillable(): bool;
 

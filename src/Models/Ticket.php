@@ -8,14 +8,18 @@ use CharlesStOlive\FilamentTma\Enums\Side;
 use CharlesStOlive\FilamentTma\Enums\SyncStatus;
 use CharlesStOlive\FilamentTma\Enums\TicketOpening;
 use CharlesStOlive\FilamentTma\Events\TicketUpdated;
+use CharlesStOlive\FilamentTma\Models\Concerns\BelongsToClient;
 use CharlesStOlive\FilamentTma\Models\Concerns\HasAttachments;
 use CharlesStOlive\FilamentTma\Models\Concerns\IsTrackable;
+use CharlesStOlive\FilamentTma\Models\Scopes\ClientScope;
 use CharlesStOlive\FilamentTma\States\Ticket\Draft;
 use CharlesStOlive\FilamentTma\States\Ticket\TicketState;
+use CharlesStOlive\FilamentTma\Support\HostedClients;
 use CharlesStOlive\FilamentTma\Support\Html;
 use CharlesStOlive\FilamentTma\Support\Terms;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use CharlesStOlive\FilamentTma\Support\TmaGate;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use Filament\Forms\Components\RichEditor\FileAttachmentProviders\SpatieMediaLibraryFileAttachmentProvider;
 use Filament\Forms\Components\RichEditor\Models\Concerns\InteractsWithRichContent;
 use Filament\Forms\Components\RichEditor\Models\Contracts\HasRichContent;
@@ -53,6 +57,7 @@ use Spatie\ModelStates\HasStates;
  */
 class Ticket extends Model implements HasMedia, HasRichContent, Trackable
 {
+    use BelongsToClient;
     use HasAttachments;
     use HasStates;
     use HasUlids;
@@ -94,6 +99,24 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
         ];
     }
 
+    public function clientColumn(): ?string
+    {
+        return 'source_instance_uid';
+    }
+
+    /** Un client ne voit pas ce que le Support prépare pour lui, avant sa publication. */
+    public function limitToClient(Builder $query, string $uid): void
+    {
+        $query->where($query->qualifyColumn('source_instance_uid'), $uid)
+            ->where(fn (Builder $q): Builder => $q->where($q->qualifyColumn('state'), '!=', 'draft')->orWhere($q->qualifyColumn('created_on_instance_uid'), $uid));
+    }
+
+    /** Le Support ne voit pas la demande d'un client hébergé avant sa transmission. */
+    public function hideFromSupport(Builder $query, array $hosted): void
+    {
+        $query->where(fn (Builder $q): Builder => $q->where($q->qualifyColumn('state'), '!=', 'draft')->orWhereNotIn($q->qualifyColumn('created_on_instance_uid'), $hosted));
+    }
+
     /** L'ulid est l'identité globale ; la clé de route reste l'id local. */
     public function uniqueIds(): array
     {
@@ -103,8 +126,8 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
     protected static function booted(): void
     {
         static::creating(function (Ticket $ticket): void {
-            $ticket->source_instance_uid ??= Tma::instanceUid();
-            $ticket->created_on_instance_uid ??= Tma::instanceUid();
+            $ticket->source_instance_uid ??= Viewpoint::instanceUid();
+            $ticket->created_on_instance_uid ??= Viewpoint::instanceUid();
             $ticket->last_activity_at ??= now();
             $ticket->number ??= static::nextNumber($ticket->created_on_instance_uid);
 
@@ -130,12 +153,14 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
     /**
      * DES-0042 : le préfixe de l'installation où le ticket est créé, puis son compteur, sur les tickets créés là.
      * Un ticket que le Support prépare pour un client porte donc le numéro du Support (FIL-0003) : le Support ne
-     * connaît pas les tickets que le client garde chez lui, et ne doit pas prendre un numéro qu'il a déjà.
+     * connaît pas les tickets que le client garde chez lui, et ne doit pas prendre un numéro qu'il a déjà. Un client
+     * hébergé a son préfixe et son compteur, comme dans une application à lui.
      */
     public static function nextNumber(string $createdOnInstanceUid): string
     {
         return DB::transaction(function () use ($createdOnInstanceUid): string {
-            $last = static::withTrashed()
+            // Sans le filtre par client : un brouillon qu'on ne voit pas compte aussi.
+            $last = static::withoutGlobalScope(ClientScope::class)->withTrashed()
                 ->where('created_on_instance_uid', $createdOnInstanceUid)
                 ->lockForUpdate()
                 ->orderByDesc('id')
@@ -143,7 +168,7 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
 
             $next = $last !== null && preg_match('/(\d+)$/', $last, $m) ? ((int) $m[1]) + 1 : 1;
 
-            return Tma::ticketPrefix().'-'.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+            return (HostedClients::ticketPrefix($createdOnInstanceUid) ?? Tma::ticketPrefix()).'-'.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
         });
     }
 
@@ -225,8 +250,8 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
      */
     public function scopeAwaiting(Builder $query, Authenticatable $user): Builder
     {
-        $me = Actor::idsFor($user);
-        $support = Tma::isMaster() ? TmaGate::allows($user, TmaGate::HANDLE) : Agent::for($user) !== null;
+        $me = Actor::idsSeenBy($user);
+        $support = Tma::isMaster() ? Viewpoint::isSupport($user) && TmaGate::allows($user, TmaGate::HANDLE) : Agent::for($user) !== null;
 
         return $query->where(fn (Builder $q): Builder => $q
             ->where(fn (Builder $q): Builder => $q->where('state', 'draft')->whereIn('created_by_actor_id', $me))
@@ -282,10 +307,14 @@ class Ticket extends Model implements HasMedia, HasRichContent, Trackable
         ]));
     }
 
-    /** L'application qui fait autorité est celle-ci : celle où le brouillon s'écrit, puis le maître. */
+    /**
+     * L'application qui fait autorité est celle-ci : celle où le brouillon s'écrit, puis le maître. Le maître n'a de
+     * brouillons que les siens et ceux des clients qu'il héberge.
+     */
     public function authorityIsHere(): bool
     {
-        return $this->state instanceof Draft ? Tma::isHere($this->created_on_instance_uid) : Tma::isMaster();
+        return Tma::isMaster() ? ! $this->state instanceof Draft || Tma::isHere($this->created_on_instance_uid) || HostedClients::isHosted($this->created_on_instance_uid)
+            : $this->state instanceof Draft && Tma::isHere($this->created_on_instance_uid);
     }
 
     protected function hasAutoCloseWarning(): bool

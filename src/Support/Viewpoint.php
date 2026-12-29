@@ -13,17 +13,23 @@ use Illuminate\Contracts\Auth\Authenticatable;
  * ESPACE-EXT.md) : ses utilisateurs regardent en clients, dans le maître.
  *
  * - Dans une application cliente : toujours le client.
- * - Dans le maître : le Support, sauf pour un utilisateur d'un client hébergé (`resolveHostedUsing()`).
+ * - Dans le maître : le Support, sauf pour un utilisateur d'un client hébergé (`HostedClients`), et pour qui regarde le
+ *   panel de l'un d'eux (`HostedPanel`), sans pouvoir y écrire (`mayWrite()`).
  *
  * Un écran (`src/Filament`, les vues) demande `Viewpoint`, jamais `Tma::isMaster()`, sauf pour lire des données rangées
  * autrement dans le maître. Le workflow, lui, suit son `Context`, qui prend le point de vue de son utilisateur.
  */
 final class Viewpoint
 {
-    /** @var (Closure(Authenticatable): ?string)|null l'identifiant du client hébergé d'un utilisateur, null s'il n'en a pas */
+    /** @var (Closure(Authenticatable): ?string)|null */
     private static ?Closure $hosted = null;
 
-    /** @param  (Closure(Authenticatable): ?string)|null  $resolver */
+    /**
+     * Pour l'application hôte : le client de quelqu'un que `HostedClients` ne connaît pas. Une chaîne vide dit « un compte
+     * de client, sans client » : il ne voit rien ; null, une personne d'ici.
+     *
+     * @param  (Closure(Authenticatable): ?string)|null  $resolver
+     */
     public static function resolveHostedUsing(?Closure $resolver): void
     {
         self::$hosted = $resolver;
@@ -52,11 +58,35 @@ final class Viewpoint
         return self::hostedUid($user) !== null || Tma::serviceDeskAvailable();
     }
 
-    /** Le client hébergé de cette personne ; null dans une application cliente, et pour le Support. */
+    /**
+     * Cette personne peut écrire : pas un compte de client sans client, ni un administrateur du Support qui regarde le
+     * panel d'un client.
+     */
+    public static function mayWrite(?Authenticatable $user = null): bool
+    {
+        $user ??= auth()->user();
+
+        return self::hostedUid($user) === null || filled(self::accountUid($user));
+    }
+
+    /**
+     * Le client hébergé de cette personne (vide : un compte de client qui n'a pas, ou plus, de client) ; null dans une
+     * application cliente, et pour le Support.
+     */
     public static function hostedUid(?Authenticatable $user = null): ?string
     {
         $user ??= auth()->user();
 
-        return $user === null || self::$hosted === null || ! Tma::isMaster() ? null : (self::$hosted)($user);
+        if ($user === null || ! Tma::isMaster()) {
+            return null;
+        }
+
+        return self::accountUid($user) ?? HostedPanel::observedUid($user);
+    }
+
+    /** Le client du compte de cette personne, sans compter celui qu'elle regarde. */
+    private static function accountUid(Authenticatable $user): ?string
+    {
+        return HostedClients::uidFor($user) ?? (self::$hosted === null ? null : (self::$hosted)($user));
     }
 }

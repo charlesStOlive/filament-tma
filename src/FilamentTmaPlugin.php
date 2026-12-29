@@ -14,6 +14,7 @@ use CharlesStOlive\FilamentTma\Filament\Widgets\MySupportWidget;
 use CharlesStOlive\FilamentTma\Filament\Widgets\TimeReportWidget;
 use CharlesStOlive\FilamentTma\Models\ProjectTask;
 use CharlesStOlive\FilamentTma\Models\Ticket;
+use CharlesStOlive\FilamentTma\Support\HostedPanel;
 use CharlesStOlive\FilamentTma\Support\NoticeChannels;
 use Filament\Contracts\Plugin;
 use Filament\Forms\Components\Checkbox;
@@ -113,15 +114,18 @@ class FilamentTmaPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
+        $hosted = HostedPanel::is($panel);
+
         $panel->resources([
             TicketResource::class,
             ProjectResource::class,
             TaskResource::class,
-            InstanceResource::class,
+            // Le panel d'un client n'a pas ce qui est au Support : ni les applications clientes, ni « Ma journée ».
+            ...($hosted ? [] : [InstanceResource::class]),
         ]);
 
         // « Ma journée » : le temps du Support, jour par jour (maître seulement, voir `MyDay::canAccess()`).
-        $panel->pages([MyDay::class]);
+        $panel->pages($hosted ? [] : [MyDay::class]);
 
         $panel->widgets([
             MySupportWidget::class,
@@ -130,6 +134,13 @@ class FilamentTmaPlugin implements Plugin
 
         // La visionneuse des images, une fois par fiche de ticket ou de tâche (voir `attachments.blade.php`).
         $panel->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament-tma::lightbox'), [ViewTicket::class, ViewTask::class]);
+
+        // Le client qu'on regarde, et le choix d'un autre : pour qui n'a pas de compte dans ce panel.
+        if ($hosted) {
+            $panel->renderHook(PanelsRenderHook::CONTENT_START, fn (): ?View => HostedPanel::mayObserve(auth()->user())
+                ? view('filament-tma::hosted.observing', HostedPanel::choices())
+                : null);
+        }
     }
 
     public function boot(Panel $panel): void {}

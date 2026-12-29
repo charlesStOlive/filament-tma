@@ -150,3 +150,12 @@ a.fi-tma-commit { color: var(--primary-600); text-decoration: underline; text-un
     font-size: 0.75rem; background: var(--gray-100);
 }
 .dark .fi-tma-client-env pre { background: var(--gray-800); }
+
+/* Le panel d'un client hébergé, vu par un administrateur du Support : quel client, et en changer. */
+.fi-tma-observing {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem;
+    margin-top: 1rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; font-size: 0.875rem;
+    background: var(--warning-50); color: var(--warning-800);
+}
+.fi-tma-observing form { display: flex; align-items: center; gap: 0.5rem; }
+.dark .fi-tma-observing { background: color-mix(in oklab, var(--warning-400) 10%, transparent); color: var(--warning-200); }

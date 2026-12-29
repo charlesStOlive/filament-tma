@@ -8,6 +8,7 @@ use CharlesStOlive\FilamentTma\Models\Agent;
 use CharlesStOlive\FilamentTma\Models\Instance;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\Sync\RemoteUsers;
+use CharlesStOlive\FilamentTma\Workflow\Recipients;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
@@ -22,6 +23,9 @@ use Illuminate\Contracts\Auth\Authenticatable;
  *   (`recipients.support_members`, `m:{id dans le maître}`).
  * - Dans le maître : ses membres du Support (`tma.ticket.handle`, `u:{id}`) et les correspondants de l'application
  *   cliente (`GET users`, `c:{id chez le client}`).
+ * - Dans le maître, une personne d'un client hébergé (`HostedClients`) voit ce qu'elle verrait dans une application :
+ *   les correspondants de son client (`u:{id}`), et le Support par ses destinataires par défaut (`m:{id}`), toujours
+ *   prévenus. Elle ne nomme personne d'autre.
  */
 final class Addressables
 {
@@ -50,12 +54,16 @@ final class Addressables
 
     /**
      * Client : les contacts possibles au Support, à la transmission d'une demande : les membres du Support reliés à cette
-     * application, par leur id dans le maître.
+     * application, par leur id dans le maître ; pour un client hébergé (`$clientUid`), nos destinataires par défaut.
      *
      * @return array<string, string>
      */
-    public static function supportContacts(): array
+    public static function supportContacts(?string $clientUid = null): array
     {
+        if (HostedClients::isHosted($clientUid)) {
+            return app(Recipients::class)->supportDefaults()->mapWithKeys(fn (Actor $actor): array => [(string) $actor->remote_id => $actor->name])->all();
+        }
+
         return Agent::query()->orderBy('name')->get()
             ->mapWithKeys(fn (Agent $agent): array => [(string) $agent->master_user_id => (string) $agent->name])
             ->all();
@@ -65,8 +73,16 @@ final class Addressables
      * Le contact au Support choisi (son id dans le maître) ; sans choix, le seul membre relié s'il n'y en a qu'un.
      * Null : le Support le choisira lui-même.
      */
-    public static function supportContact(?string $masterUserId): ?Actor
+    public static function supportContact(?string $masterUserId, ?string $clientUid = null): ?Actor
     {
+        if (HostedClients::isHosted($clientUid)) {
+            $defaults = app(Recipients::class)->supportDefaults();
+
+            return filled($masterUserId)
+                ? $defaults->first(fn (Actor $actor): bool => (string) $actor->remote_id === $masterUserId)
+                : ($defaults->count() === 1 ? $defaults->first() : null);
+        }
+
         $agents = Agent::query()->get();
         $agent = filled($masterUserId)
             ? $agents->first(fn (Agent $agent): bool => (string) $agent->master_user_id === (string) $masterUserId)
@@ -94,7 +110,7 @@ final class Addressables
 
         return match ($kind) {
             self::SUPPORT => ($gateway = self::gateway()) !== null ? Actor::forUser($gateway) : null,
-            'u' => ($user = $users::query()->find($id)) !== null ? Actor::forUser($user) : null,
+            'u' => ($user = $users::query()->find($id)) !== null && self::isWithinReach($user) ? Actor::forUser($user) : null,
             'm' => self::supportMember((string) $id),
             'c' => self::clientUser($clientInstanceUid, (string) $id),
             default => null,
@@ -104,7 +120,7 @@ final class Addressables
     /** La clé d'une personne déjà destinataire. */
     public static function keyFor(Actor $actor): string
     {
-        if ($actor->isLocal()) {
+        if ($actor->instance_uid === Viewpoint::instanceUid()) {
             return self::isGateway($actor) ? self::SUPPORT : 'u:'.$actor->user_id;
         }
 
@@ -148,7 +164,15 @@ final class Addressables
     /** Membre du Support (dans le maître) : le droit de traiter les demandes (`tma.ticket.handle`). */
     public static function isSupportMember(?Authenticatable $user): bool
     {
-        return $user !== null && Tma::isMaster() && TmaGate::allows($user, TmaGate::HANDLE);
+        return $user !== null && Viewpoint::isSupport($user) && TmaGate::allows($user, TmaGate::HANDLE);
+    }
+
+    /** Un client hébergé ne nomme que ses personnes, quelle que soit la clé envoyée. */
+    private static function isWithinReach(Authenticatable $user): bool
+    {
+        $hosted = Viewpoint::hostedUid();
+
+        return $hosted === null || HostedClients::uidFor($user) === $hosted;
     }
 
     /** @return array<string, string> les membres du Support, dans le maître */
@@ -163,6 +187,15 @@ final class Addressables
     /** @return array<string, array<string, string>> */
     private static function forClient(): array
     {
+        if (($hosted = Viewpoint::hostedUid()) !== null) {
+            $instance = Instance::forUid($hosted);
+
+            return [
+                Terms::support() => collect(self::supportContacts($hosted))->mapWithKeys(fn (string $name, int|string $id): array => ['m:'.$id => $name.' ('.Terms::support().')'])->all(),
+                Terms::correspondents() => $instance === null ? [] : collect(RemoteUsers::for($instance))->mapWithKeys(fn (array $user): array => ['u:'.$user['id'] => $user['name']])->all(),
+            ];
+        }
+
         $support = [];
 
         if (Viewpoint::serviceDeskAvailable()) {
@@ -209,6 +242,10 @@ final class Addressables
 
     private static function supportMember(string $masterUserId): ?Actor
     {
+        if (($hosted = Viewpoint::hostedUid()) !== null) {
+            return $masterUserId === '' ? null : self::supportContact($masterUserId, $hosted);
+        }
+
         $agent = collect(self::supportMembers())->first(fn (Agent $agent): bool => (string) $agent->master_user_id === $masterUserId);
 
         return $agent === null ? null : Actor::fromInstance($agent->master_uid, $masterUserId, (string) $agent->user->name, $agent->user->email);

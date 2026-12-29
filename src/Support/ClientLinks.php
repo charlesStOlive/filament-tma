@@ -2,12 +2,14 @@
 
 namespace CharlesStOlive\FilamentTma\Support;
 
+use CharlesStOlive\FilamentTma\Filament\Resources\Tickets\TicketResource;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 
 /**
  * Maître : les liens vers le panneau d'une application cliente, à donner au client (« Copier le lien chez EDM »). Le
  * ticket n'y a pas le même id qu'ici : le lien le désigne par son ulid, que la fiche du client accepte aussi
- * (`TicketResource::resolveRecordRouteBinding()`). L'adresse du panneau : `Instance::panelUrl()`.
+ * (`TicketResource::resolveRecordRouteBinding()`). L'adresse du panneau : `Instance::panelUrl()` ;
+ * pour un client hébergé, son panel d'ici (`HostedPanel`).
  *
  * Le pendant, côté client, des liens vers le maître : `MasterLinks`.
  */
@@ -24,6 +26,10 @@ final class ClientLinks
         }
 
         $instance = $ticket->sourceInstance;
+
+        if ($instance?->is_hosted) {
+            return HostedPanel::panel() === null ? null : TicketResource::getUrl('view', ['record' => $ticket->ulid], panel: HostedPanel::id());
+        }
 
         return $instance === null ? null : $instance->panelUrl().'/tma/tickets/'.$ticket->ulid;
     }

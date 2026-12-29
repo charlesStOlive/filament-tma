@@ -5,12 +5,14 @@ namespace CharlesStOlive\FilamentTma\Models;
 use CharlesStOlive\FilamentTma\Enums\NoticeEvent;
 use CharlesStOlive\FilamentTma\Enums\NoticeMode;
 use CharlesStOlive\FilamentTma\Filament\Resources\Tasks\TaskResource;
+use CharlesStOlive\FilamentTma\Support\HostedPanel;
 use CharlesStOlive\FilamentTma\Support\TicketUrl;
-use Filament\Facades\Filament;
+use CharlesStOlive\FilamentTma\Support\Tma;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 
@@ -52,6 +54,11 @@ class Notice extends Model
         return $this->morphTo()->withTrashed();
     }
 
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(Tma::userModel(), 'user_id');
+    }
+
     public function scopePending(Builder $query): Builder
     {
         return $query->whereNull('sent_at');
@@ -84,8 +91,8 @@ class Notice extends Model
         }
 
         return rescue(fn (): string => $subject instanceof Ticket
-            ? TicketUrl::view($subject)
-            : TaskResource::getUrl('view', ['record' => $subject], panel: Filament::getCurrentOrDefaultPanel()?->getId()), null, false);
+            ? TicketUrl::view($subject, $this->user)
+            : TaskResource::getUrl('view', ['record' => $subject], panel: HostedPanel::idFor($this->user)), null, false);
     }
 
     /** Les notifications envoyées depuis plus de `notifications.keep_days` jours (`model:prune`). */

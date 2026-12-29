@@ -23,7 +23,7 @@ class AuthenticateInstance
         $user = $request->user(config('filament-tma.api.guard', 'api'));
         abort_if($user === null, 401);
 
-        $instance = Instance::query()->active()->where('api_user_id', $user->getAuthIdentifier())->first();
+        $instance = Instance::query()->connected()->where('api_user_id', $user->getAuthIdentifier())->first();
         abort_if($instance === null, 403, 'Aucune application cliente active pour ce jeton.');
 
         $instance->forceFill(['last_seen_at' => now()])->saveQuietly();

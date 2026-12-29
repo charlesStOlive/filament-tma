@@ -5,11 +5,13 @@ namespace CharlesStOlive\FilamentTma\Workflow\Moves;
 use CharlesStOlive\FilamentTma\Enums\Side;
 use CharlesStOlive\FilamentTma\Enums\SyncStatus;
 use CharlesStOlive\FilamentTma\Models\Actor;
+use CharlesStOlive\FilamentTma\Models\Instance;
 use CharlesStOlive\FilamentTma\Models\StateTransition;
 use CharlesStOlive\FilamentTma\Models\Ticket;
 use CharlesStOlive\FilamentTma\States\Ticket\Draft;
 use CharlesStOlive\FilamentTma\States\Ticket\Submitted;
 use CharlesStOlive\FilamentTma\Support\Addressables;
+use CharlesStOlive\FilamentTma\Support\HostedClients;
 use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Sync\MasterClient;
 use CharlesStOlive\FilamentTma\Sync\Mirror;
@@ -26,7 +28,8 @@ use Illuminate\Validation\Rule;
  * pas de « prise en charge » : le Support répond tout de suite (addendum §3.1).
  *
  * L'appel au maître est fait dans la transaction : s'il échoue, le ticket reste tel qu'il était, et l'utilisateur
- * voit l'erreur (décision Q4).
+ * voit l'erreur (décision Q4). Un client hébergé est déjà chez le maître : le passage s'y fait, sans appel, comme le ferait
+ * `Api\Master\TicketController::store()`.
  */
 class Transmit extends Move
 {
@@ -84,13 +87,13 @@ class Transmit extends Move
     public function rules(Ticket $ticket): array
     {
         // L'id dans le maître : la liste le rend en nombre ou en texte.
-        return ['contact' => ['nullable', Rule::in(array_map('strval', array_keys(Addressables::supportContacts())))]];
+        return ['contact' => ['nullable', Rule::in(array_map('strval', array_keys(Addressables::supportContacts($ticket->source_instance_uid))))]];
     }
 
     /** Le contact au Support, à choisir s'il y a plusieurs membres reliés ; un seul, il l'est d'office. */
     public function formSchema(Ticket $ticket): array
     {
-        $contacts = Addressables::supportContacts();
+        $contacts = Addressables::supportContacts($ticket->source_instance_uid);
 
         return count($contacts) < 2 ? [] : [
             Select::make('contact')
@@ -109,7 +112,7 @@ class Transmit extends Move
     {
         app(Recipients::class)->add($ticket, $context->actor);
 
-        if ($contact = Addressables::supportContact(isset($data['contact']) ? (string) $data['contact'] : null)) {
+        if ($contact = Addressables::supportContact(isset($data['contact']) ? (string) $data['contact'] : null, $ticket->source_instance_uid)) {
             $ticket->assignee_actor_id = $contact->getKey();
             app(Recipients::class)->add($ticket, $contact);
         }
@@ -119,11 +122,23 @@ class Transmit extends Move
         }
 
         $ticket->submitted_at = now();
+
+        if (HostedClients::isHosted($ticket->source_instance_uid)) {
+            app(Recipients::class)->ensureSupport($ticket);
+            $ticket->fill(Instance::forUid($ticket->source_instance_uid)?->only(['client_type', 'client_id']) ?? []);
+
+            return;
+        }
+
         $ticket->sync_status = SyncStatus::Pending;
     }
 
     public function committing(Ticket $ticket, StateTransition $transition, Context $context): void
     {
+        if (HostedClients::isHosted($ticket->source_instance_uid)) {
+            return;
+        }
+
         $snapshot = app(MasterClient::class)->transmit($ticket, $transition, $context);
 
         Mirror::snapshot($snapshot);

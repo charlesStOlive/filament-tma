@@ -10,6 +10,7 @@ use CharlesStOlive\FilamentTma\Models\Recipient;
 use CharlesStOlive\FilamentTma\Support\Addressables;
 use CharlesStOlive\FilamentTma\Support\Notifier;
 use CharlesStOlive\FilamentTma\Support\Tma;
+use CharlesStOlive\FilamentTma\Support\Viewpoint;
 use CharlesStOlive\FilamentTma\Sync\MasterClient;
 use CharlesStOlive\FilamentTma\Sync\Mirror;
 use CharlesStOlive\FilamentTma\Sync\Payload;
@@ -23,7 +24,8 @@ use Illuminate\Support\Facades\DB;
  * - Chacun les change tout au long de la vie du ticket (`update()`). Dans une application cliente, sur ce dont le
  *   maître fait autorité, la liste part au maître (`fromClient()`), qui la renvoie complète (`mirror()`).
  * - Une application cliente ne nomme que ses utilisateurs, et le Support par son compte passerelle, que le maître
- *   traduit en ses destinataires par défaut (`supportDefaults()`). Elle ne retire jamais un membre du Support.
+ *   traduit en ses destinataires par défaut (`supportDefaults()`). Elle ne retire jamais un membre du Support ; un client
+ *   hébergé dans le maître non plus.
  * - Les automatismes (`add()`) : l'auteur d'un ticket ou d'une tâche, qui transmet, qui prend en charge.
  */
 final class Recipients
@@ -55,7 +57,7 @@ final class Recipients
             ->keyBy(fn (array $pair): int => (int) $pair[0]->getKey());
 
         // L'auteur d'ici reste principal.
-        if (($creator = $subject->createdBy) !== null && $creator->isLocal()) {
+        if (($creator = $subject->createdBy) !== null && $creator->instance_uid === $context->instanceUid) {
             $actors->put((int) $creator->getKey(), [$creator, RecipientRole::Primary]);
         }
 
@@ -69,7 +71,9 @@ final class Recipients
             return;
         }
 
-        $added = DB::transaction(fn (): array => $this->replace($subject, $actors->mapWithKeys(fn (array $pair): array => [$pair[0]->getKey() => $pair[1]])->all()));
+        $added = DB::transaction(fn (): array => ($hosted = Viewpoint::hostedUid($context->user)) !== null
+            ? $this->merge($subject, $hosted, $actors)
+            : $this->replace($subject, $actors->mapWithKeys(fn (array $pair): array => [$pair[0]->getKey() => $pair[1]])->all()));
         Notifier::recipientsAdded($subject, $added, $context->actor);
         event(new RecipientsChanged($subject, $context));
     }
@@ -131,32 +135,49 @@ final class Recipients
     public function fromClient(Trackable $subject, string $instanceUid, array $payload): array
     {
         return DB::transaction(function () use ($subject, $instanceUid, $payload): array {
-            $before = $subject->recipients()->pluck('actor_id')->map(fn ($id): int => (int) $id)->all();
-            $theirs = [];
+            $people = collect();
 
             foreach ($payload as $item) {
                 $role = RecipientRole::tryFrom((string) ($item['role'] ?? '')) ?? RecipientRole::Primary;
 
                 if (! empty($item['support'])) {
-                    $this->supportDefaults()->each(fn (Actor $actor) => $this->add($subject, $actor, $role));
-
-                    continue;
-                }
-
-                $actor = Mirror::actor($item['actor'] ?? null);
-
-                if ($actor?->instance_uid === $instanceUid) {
-                    $theirs[$actor->getKey()] = $role;
-                } elseif ($actor?->isLocal()) {
-                    $this->add($subject, $actor, $role);
+                    $people = $people->concat($this->supportDefaults()->map(fn (Actor $actor): array => [$actor, $role]));
+                } elseif (($actor = Mirror::actor($item['actor'] ?? null)) !== null) {
+                    $people->push([$actor, $role]);
                 }
             }
 
-            $this->replace($subject, $theirs, onlyInstance: $instanceUid);
-            $this->ensureSupport($subject);
-
-            return array_values(array_diff($subject->recipients()->pluck('actor_id')->map(fn ($id): int => (int) $id)->all(), $before));
+            return $this->merge($subject, $instanceUid, $people);
         });
+    }
+
+    /**
+     * Maître : la liste vue d'un client. Ses personnes remplacent celles qu'il avait ; un membre du Support s'ajoute, et ne
+     * se retire pas ; il en reste toujours un.
+     *
+     * @param  Collection<int, array{0: Actor, 1: RecipientRole}>  $people
+     * @return array<int, int> les acteurs ajoutés
+     */
+    private function merge(Trackable $subject, string $instanceUid, Collection $people): array
+    {
+        $before = $subject->recipients()->pluck('actor_id')->map(fn ($id): int => (int) $id)->all();
+        $theirs = [];
+
+        foreach ($people as [$actor, $role]) {
+            if ($actor->instance_uid === $instanceUid) {
+                $theirs[$actor->getKey()] = $role;
+            } elseif ($actor->isLocal()) {
+                $this->add($subject, $actor, $role);
+            }
+        }
+
+        $this->replace($subject, $theirs, onlyInstance: $instanceUid);
+
+        if ($subject->isShared()) {
+            $this->ensureSupport($subject);
+        }
+
+        return array_values(array_diff($subject->recipients()->pluck('actor_id')->map(fn ($id): int => (int) $id)->all(), $before));
     }
 
     /**

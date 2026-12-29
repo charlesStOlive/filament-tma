@@ -4,6 +4,7 @@ namespace CharlesStOlive\FilamentTma\Models;
 
 use CharlesStOlive\FilamentTma\Enums\Origin;
 use CharlesStOlive\FilamentTma\Events\TimeEntryChanged;
+use CharlesStOlive\FilamentTma\Models\Concerns\BelongsToClient;
 use CharlesStOlive\FilamentTma\Support\Tma;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,7 @@ use LogicException;
  */
 class TimeEntry extends Model
 {
+    use BelongsToClient;
     use HasUlids;
     use SoftDeletes;
 
